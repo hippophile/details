@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { startParams, runForStart, seekWhenReady, pickRun } = require("../../web/analyse/api.js");
-const { carryView, carryHref } = require("../../web/analyse/outputs.js");
+const { carryView, carryHref, renderCarry } = require("../../web/analyse/outputs.js");
 
 test("startParams reads rec, run and a non-negative whole t in ms", () => {
   assert.deepEqual(startParams("?rec=a&run=b&t=4000"), { rec: "a", run: "b", t: 4000 });
@@ -56,4 +56,32 @@ test("carryView: heading, tickable to-dos aimed at the previous output, question
 test("carryHref encodes ids and needs at_ms", () => {
   assert.equal(carryHref("a b", { stt_run_id: "s&1", at_ms: 0 }), "/analyse?rec=a%20b&run=s%261&t=0");
   assert.equal(carryHref("a", { stt_run_id: "s", at_ms: null }), null);
+});
+
+// Minimal DOM: enough for el() and renderCarry (no jsdom in the project).
+function fakeDom() {
+  const node = (tag) => ({ tag, children: [], className: "", textContent: "",
+    appendChild(c) { this.children.push(c); return c; }, append(...cs) { cs.forEach((c) => this.appendChild(c)); },
+    get lastChild() { return this.children[this.children.length - 1]; } });
+  globalThis.document = { createElement: node };
+  return node("div");
+}
+const walk = (n) => [n, ...n.children.flatMap(walk)];
+
+test("renderCarry fills the card from the previous meeting alone: heading, ticks via the given factory, links", () => {
+  const body = fakeDom(), ticked = [];
+  const shown = renderCarry(body, carryView(PREV), (outputId, idx) => { ticked.push([outputId, idx]); return { tag: "input", id: "ck", children: [] }; });
+  assert.equal(shown, true);
+  const all = walk(body);
+  assert.equal(all.find((n) => n.tag === "h2").textContent, "From last meeting — Weekly 3 Nov, 2026-11-03");
+  assert.deepEqual(ticked, [["o1", 1]]);
+  assert.deepEqual(all.filter((n) => n.tag === "a").map((n) => n.href), ["/analyse?rec=r1&run=s1&t=3000", "/analyse?rec=r1&run=s1&t=6000"]);
+  assert.ok(all.some((n) => n.textContent === "? q2"));
+});
+
+test("renderCarry shows nothing when there is no previous meeting or nothing open", () => {
+  const body = fakeDom();
+  assert.equal(renderCarry(body, carryView(null), () => null), false);
+  assert.equal(renderCarry(body, carryView({ ...PREV, todos: [], questions: [] }), () => null), false);
+  assert.equal(body.children.length, 0);
 });

@@ -79,10 +79,11 @@ def test_brief_is_the_first_chip_tab_prompts_entry_and_compare_tab(mk_settings):
         assert "innerHTML" not in js
 
 
-def test_carry_over_block_is_wired_into_the_brief_panel(mk_settings):
+def test_carry_over_card_is_wired_outside_the_brief_panel(mk_settings):
     outputs, analyse = fetch(mk_settings, "/analyse/outputs.js", "/analyse/analyse.js")
-    for needle in ("/carry-over", "carryView", "From last meeting"):
+    for needle in ("/carry-over", "carryView", "renderCarry", "carryCard", "From last meeting"):
         assert needle in outputs, needle
+    assert "showCarry(host)" not in outputs
     assert "startParams" in analyse and "seekWhenReady" in analyse
     assert "innerHTML" not in outputs + analyse
 

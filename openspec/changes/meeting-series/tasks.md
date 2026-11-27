@@ -8,7 +8,7 @@
 ## 3. Prove (orchestrator)
 - [ ] 3.1 Apply the migration to the app db (orchestrator), browser check.
 ## 3b. Follow-up
-- [ ] 3b.1 Carry-over as its own card after Recording, visible without a write-up (red test first).
+- [x] 3b.1 Carry-over as its own card after Recording, visible without a write-up (red test first).
 
 ## 4. Close (orchestrator)
 - [ ] 4.1 validate, archive, commit.

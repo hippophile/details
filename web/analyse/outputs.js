@@ -95,7 +95,36 @@
     const questions = (prev.questions || []).map((q) => ({ text: "? " + q.text, href: carryHref(prev.recording_id, q) }));
     return { heading: `From last meeting — ${prev.title}, ${localDate(prev.started_at)}`, empty: !todos.length && !questions.length, todos, questions };
   }
-  const exported = { carryView, carryHref, canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
+  // Fills `host` from a carryView; tick(outputId, idx, saved) makes the checkbox. -> false (nothing added) when there is nothing open.
+  function renderCarry(host, v, tick) {
+    if (!v || v.empty) return false;
+    host.appendChild(el("h2", null, v.heading));
+    const jump = (x, ul) => {
+      if (!x.href) return;
+      const a = el("a", { href: x.href, className: "quote quote-play", title: "Open the previous recording at this moment" }, "▶");
+      ul.lastChild.appendChild(a);
+    };
+    if (v.todos.length) {
+      const ul = el("ul");
+      for (const x of v.todos) {
+        const li = el("li", { className: "item ck" }), box = tick(x.outputId, x.idx, () => li.remove());
+        const lab = el("label", null, x.text);
+        lab.htmlFor = box.id;
+        li.append(box, lab);
+        if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
+        ul.appendChild(li);
+        jump(x, ul);
+      }
+      host.appendChild(ul);
+    }
+    if (v.questions.length) {
+      const ul = el("ul");
+      for (const x of v.questions) { ul.appendChild(el("li", { className: "item" }, x.text)); jump(x, ul); }
+      host.appendChild(ul);
+    }
+    return true;
+  }
+  const exported = { renderCarry, carryView, carryHref, canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
   if (typeof module !== "undefined" && module.exports) { module.exports = exported; return; }
 
   // ---- page ---------------------------------------------------------------------------------------------
@@ -323,45 +352,19 @@
     panel.appendChild(el("h3", null, v.title));
     for (const n of v.notes) panel.appendChild(el("div", { className: "bad-note" }, n));
     panel.appendChild(el("p", { className: "summary" }, v.summary));
-    const host = el("div");
-    panel.appendChild(host);
-    showCarry(host);
     for (const s of v.sections) {
       panel.appendChild(el("h3", null, s.heading));
       if (!s.items.length) { panel.appendChild(el("div", { className: "meta" }, s.empty)); continue; }
       panel.appendChild(briefList(s.items, s.key === "chapters" ? "chapters" : null, outputId));
     }
   }
-  // The previous meeting's open to-dos and questions, above the sections. A failed load just leaves the block out.
-  async function showCarry(host) {
+  // The previous meeting's open to-dos and questions, in their own card. A failed load just leaves the card hidden.
+  async function showCarry() {
     let v;
     try { v = carryView((await api(`/api/recordings/${encodeURIComponent(rec)}/carry-over`)).previous); } catch (e) { return; }
-    if (!v || v.empty) return;
-    host.appendChild(el("h3", null, v.heading));
-    const jump = (x, ul) => {
-      if (!x.href) return;
-      const a = el("a", { href: x.href, className: "quote quote-play", title: "Open the previous recording at this moment" }, "▶");
-      ul.lastChild.appendChild(a);
-    };
-    if (v.todos.length) {
-      const ul = el("ul");
-      for (const x of v.todos) {
-        const li = el("li", { className: "item ck" }), box = tickBox(x.outputId, x.idx, false, () => li.remove());
-        const lab = el("label", null, x.text);
-        lab.htmlFor = box.id;
-        li.append(box, lab);
-        if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
-        ul.appendChild(li);
-        jump(x, ul);
-      }
-      host.appendChild(ul);
-    }
-    if (v.questions.length) {
-      const ul = el("ul");
-      for (const x of v.questions) { ul.appendChild(el("li", { className: "item" }, x.text)); jump(x, ul); }
-      host.appendChild(ul);
-    }
+    $("carryCard").hidden = !renderCarry($("carryBody"), v, (id, i, saved) => tickBox(id, i, false, saved, carryMsg));
   }
+  function carryMsg(text, bad) { $("carryMsg").textContent = text || ""; $("carryMsg").style.color = bad ? "var(--bad)" : ""; }
   function briefList(items, cls, outputId) {
     const ul = el("ul", cls ? { className: cls } : null);
     for (const x of items) {
@@ -414,15 +417,15 @@
     show();
     return wrap;
   }
-  function tickBox(outputId, i, done, saved) {
+  function tickBox(outputId, i, done, saved, say = msg) {
     const box = el("input", { type: "checkbox", id: `ck-${outputId}-${i}`, checked: !!done });
     box.onchange = async () => {
       const want = box.checked;
       try {
         await api(`/api/outputs/${outputId}/items/${i}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: want }) });
-        msg("");
+        say("");
         if (saved) saved();
-      } catch (e) { box.checked = !want; msg("Could not save the tick: " + e.message, true); }
+      } catch (e) { box.checked = !want; say("Could not save the tick: " + e.message, true); }
     };
     return box;
   }
@@ -503,4 +506,5 @@
   };
   loadModels();
   loadVersions();
+  showCarry();
 })();

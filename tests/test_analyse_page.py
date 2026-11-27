@@ -57,6 +57,15 @@ def test_cards_are_in_review_first_order(mk_settings):
     assert pos == sorted(pos), dict(zip(order, pos))
 
 
+def test_carry_over_card_sits_directly_after_the_recording_card(mk_settings):
+    html, = fetch(mk_settings, "/analyse")
+    assert 'id="carryCard"' in html
+    after = html[html.index('id="recHeader"'):]
+    assert after.index('id="carryCard"') < after.index('id="progress"')
+    between = html[html.index('id="recHeader"'):html.index('id="carryCard"')]
+    assert between.count('class="card"') == 1, between  # only carryCard's own opening tag lies between
+
+
 def test_transcript_toggle_defaults_to_paragraphs_and_both_views_exist(mk_settings):
     html, js, css = fetch(mk_settings, "/analyse", "/analyse/analyse.js", "/analyse/analyse.css")
     assert 'id="viewParas"' in html and 'id="viewLines"' in html and "Paragraphs" in html and "Lines" in html
