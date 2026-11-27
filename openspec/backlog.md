@@ -74,3 +74,16 @@ Source: roast of `lesson-B` (15:19, 3 STT runs, 4 analyses) by two independent r
 | N7 Mark a decision right/wrong | Only useful once the Brief is proven on real meetings |
 | One click: transcript + speakers + brief | Owner expected it (noted 2026-11-17); spec after the Brief exists |
 | Check that a quote supports its claim | Second model pass; cost and accuracy unknown |
+
+## Specced 2026-11-27, round 2 (Should / Nice; implementation order)
+| # | Change | Covers |
+|---|---|---|
+| 6 | `run-label-wording` | N2 |
+| 7 | `brief-feedback` | N7, brief to-dos tickable |
+| 8 | `followup-email` | N5 (owners need speakers) |
+| 9 | `meeting-series` | S3 |
+| 10 | `one-click-brief` | "write-up after transcript" (memory 2026-11-17) |
+| 11 | `ask-meeting` | S2 (BM25 over one recording; vectors later if measured misses) |
+| 12 | `quote-support-check` | "does the quote back the point" |
+
+Still not doable alone: speakers (M3, N6 talk time per chapter) — owner's Hugging Face token; S10 a real long meeting.
