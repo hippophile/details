@@ -75,7 +75,8 @@ def test_model_schema_has_no_verified_property_anywhere():
 
 # ---- brief (monday-brief) ------------------------------------------------------------------------------------
 
-CODE_FIELDS = {"verified", "id", "status", "replaces", "replaced_by", "settled_by", "links", "script_warnings"}
+CODE_FIELDS = {"verified", "id", "status", "replaces", "replaced_by", "settled_by", "links", "script_warnings",
+               "feedback"}
 PINNED = {"debrief": "992ea8b8eb95e9ea444e0fd602808e00042ad7ed7445a69edc5864d67b8d84f4",
           "notes": "79eee7b71d23678c562996c150e573521297d60b978cb19b369730ff442436d3",
           "checklist": "f6108714511d1c573e9a76ed505d498fed64210e37f1862b4d64f69ecbc1cf5b",
@@ -151,3 +152,13 @@ def test_brief_model_schema_has_none_of_the_code_written_fields():
 def test_the_four_existing_model_schemas_are_byte_identical_to_before(kind):
     got = hashlib.sha256(json.dumps(schemas.model_schema(kind), sort_keys=True).encode()).hexdigest()
     assert got == PINNED[kind]
+
+
+def test_brief_feedback_is_stored_only_right_or_wrong_and_never_asked_of_the_model():
+    c = brief_with()
+    c["decisions"][0]["feedback"] = "wrong"
+    assert schemas.validate("brief", c, stored=True) == []
+    c["decisions"][0]["feedback"] = "maybe"
+    assert schemas.validate("brief", c, stored=True)
+    c["decisions"][0]["feedback"] = "right"
+    assert schemas.validate("brief", c)                     # the model may not send it

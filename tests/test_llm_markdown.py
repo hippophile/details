@@ -96,6 +96,38 @@ def test_brief_golden():
     assert markdown.render_output("brief", stored_brief()).encode() == out.encode()
 
 
+def wrong_brief():
+    c = stored_brief()
+    c["decisions"].append({"id": "d3", "text": "Μόνο 1", "quote": "μόνο ένα", "verified": True, "at_ms": 9999000,
+                           "status": "final", "replaces": [], "replaced_by": None, "feedback": "wrong"})
+    return c
+
+
+def test_a_decision_marked_wrong_is_left_out_with_a_count_line_golden():
+    out = markdown.render_output("brief", wrong_brief())
+    assert out == (GOLDEN / "brief-wrong.md").read_text()
+    assert "Μόνο 1" not in out
+
+
+def test_a_wrong_decision_hides_its_changed_from_lines_and_a_wrong_replaced_one_is_not_listed_either():
+    c = stored_brief()
+    c["decisions"][1]["feedback"] = "wrong"
+    out = markdown.render_output("brief", c)
+    assert "changed from" not in out and "_1 decision marked wrong is not shown._" in out and "Nothing was decided." in out
+    c = stored_brief()
+    c["decisions"][0]["feedback"] = "wrong"                  # the replaced one: gone from the chain, still counted
+    out = markdown.render_output("brief", c)
+    assert "changed from" not in out and "Deploy πρώτα σε 2" in out and "_1 decision marked wrong is not shown._" in out
+    c["decisions"][1]["feedback"] = "wrong"
+    assert "_2 decisions marked wrong are not shown._" in markdown.render_output("brief", c)
+
+
+def test_right_feedback_changes_nothing_in_the_export():
+    c = stored_brief()
+    c["decisions"][1]["feedback"] = "right"
+    assert markdown.render_output("brief", c) == (GOLDEN / "brief.md").read_text()
+
+
 def test_a_lesson_says_so_in_every_empty_section():
     c = stored_brief()
     c.update(kind_of_recording="lesson", decisions=[], disagreements=[], action_items=[], open_questions=[], chapters=[],

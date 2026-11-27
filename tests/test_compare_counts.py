@@ -58,4 +58,14 @@ def test_brief_counts_final_replaced_open_settled_and_unverified():
                           {"id": "x2", "topic": "u", "settled_by": None, "positions": [pos(True), pos(True)]}]
     assert output_counts("brief", c) == {
         "decisions_final": 2, "decisions_replaced": 1, "disagreements_open": 1, "disagreements_settled": 1,
-        "action_items": 1, "open_questions": 1, "chapters": 2, "unverified": 2}
+        "action_items": 1, "open_questions": 1, "chapters": 2, "marked_wrong": 0, "unverified": 2}
+
+
+def test_brief_marked_wrong_counts_final_and_replaced_and_final_count_excludes_them():
+    c = good("brief")
+    c["decisions"] = [{"id": "d1", "text": "a", "quote": "q", "status": "replaced", "feedback": "wrong"},
+                      {"id": "d2", "text": "b", "quote": "q", "status": "final", "feedback": "wrong"},
+                      {"id": "d3", "text": "c", "quote": "q", "status": "final", "feedback": "right"},
+                      {"id": "d4", "text": "d", "quote": "q", "status": "final"}]
+    n = output_counts("brief", c)
+    assert n["marked_wrong"] == 2 and n["decisions_final"] == 2 and n["decisions_replaced"] == 1

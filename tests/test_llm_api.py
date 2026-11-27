@@ -263,7 +263,8 @@ def test_brief_is_accepted_ordered_linked_and_located_through_the_api(db, db_url
         assert md.startswith("# Brief") and "changed from: Deploy [00:01]" in md
         grp = await (await c.get(f"/api/analyses/{g['group_id']}/markdown")).text()
         assert grp.startswith("# Brief")
-        assert (await c.patch(f"/api/outputs/{k['output']['id']}/items/0", json={"done": True})).status == 409
+        r = await c.patch(f"/api/outputs/{k['output']['id']}/items/0", json={"done": True})   # brief-feedback: was 409
+        assert r.status == 200 and (await r.json())["item"]["done"] is True
     api(db_url, mk_settings, body, fake=fake)
     p = db.execute("SELECT params->'link'->>'status', params->'link'->>'prompt', tokens_in FROM analysis_run "
                    "WHERE kind='brief'").fetchone()
@@ -286,3 +287,46 @@ def test_a_failed_link_still_shows_the_brief_as_valid(db, db_url, mk_settings):
         assert {x["status"] for x in k["output"]["content"]["decisions"]} == {"final"}
     api(db_url, mk_settings, body, fake=fake)
     assert db.execute("SELECT params->'link'->>'status' FROM analysis_run WHERE kind='brief'").fetchone()[0] == "failed"
+
+
+# ---- brief-feedback ------------------------------------------------------------------------------------------
+
+def test_brief_todo_tick_and_decision_feedback_set_clear_and_errors(db, db_url, mk_settings):
+    sync_prompts(db_url)
+    _, run_id = seed_run(db, mk_settings(db_url))
+    fake = FakeLMStudio()
+    fake.responder = brief_responder
+
+    async def body(c, s):
+        g = await finish(c, (await (await post(c, run_id, kinds=["brief", "tags"])).json())["group_id"])
+        ids = {k["kind"]: k["output"]["id"] for k in g["kinds"]}
+        oid = ids["brief"]
+
+        async def content():
+            gg = await (await c.get(f"/api/analyses/{g['group_id']}")).json()
+            return next(k for k in gg["kinds"] if k["kind"] == "brief")["output"]["content"]
+        assert (await c.patch(f"/api/outputs/{oid}/items/0", json={"done": True})).status == 200
+        assert [a["done"] for a in (await content())["action_items"]][0] is True
+        assert (await c.patch(f"/api/outputs/{oid}/items/9", json={"done": True})).status == 404
+        assert (await c.patch(f"/api/outputs/{ids['tags']}/items/0", json={"done": True})).status == 409
+        # decisions
+        r = await c.patch(f"/api/outputs/{oid}/decisions/1", json={"feedback": "wrong"})
+        assert r.status == 200
+        d = (await content())["decisions"]
+        assert d[1]["feedback"] == "wrong" and "feedback" not in d[0]
+        assert (await c.patch(f"/api/outputs/{oid}/decisions/1", json={"feedback": "right"})).status == 200
+        assert (await content())["decisions"][1]["feedback"] == "right"
+        assert (await c.patch(f"/api/outputs/{oid}/decisions/1", json={"feedback": None})).status == 200
+        assert "feedback" not in (await content())["decisions"][1]          # key deleted, never JSON null
+        before = await content()
+        for bad in ({"feedback": "maybe"}, {"feedback": 1}, {}, [1]):
+            assert (await c.patch(f"/api/outputs/{oid}/decisions/0", json=bad)).status == 422, bad
+        for idx in ("7", "-1", "x"):
+            assert (await c.patch(f"/api/outputs/{oid}/decisions/{idx}", json={"feedback": "wrong"})).status == 404, idx
+        assert (await c.patch(f"/api/outputs/{ids['tags']}/decisions/0", json={"feedback": "wrong"})).status == 409
+        assert (await c.patch("/api/outputs/00000000-0000-0000-0000-000000000000/decisions/0",
+                              json={"feedback": "wrong"})).status == 404
+        assert await content() == before
+        r = await c.patch(f"/api/outputs/{oid}/decisions/0", json={"feedback": "wrong"}, headers={"Origin": "http://evil.example"})
+        assert r.status == 403 and "feedback" not in (await content())["decisions"][0]
+    api(db_url, mk_settings, body, fake=fake)

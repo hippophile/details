@@ -1,12 +1,12 @@
-"""Analysis API: POST/GET /api/stt-runs/{id}/analyses, GET /api/analyses/{group_id}, PATCH /api/outputs/{id}/items/{idx},
+"""Analysis API: POST/GET /api/stt-runs/{id}/analyses, GET /api/analyses/{group_id}, PATCH /api/outputs/{id}/items/{idx}, PATCH /api/outputs/{id}/decisions/{idx},
 Markdown for one output or a whole analysis. One group_id = one Start click."""
 import datetime, uuid
 
 from aiohttp import web
 from psycopg.types.json import Jsonb
 
-from ..llm import markdown, quotes
-from ..llm.prompts import latest_templates, versioned_templates
+from ..llm import email, markdown, quotes
+from ..llm.prompts import language_name, latest_templates, versioned_templates
 from ..llm.schemas import KINDS
 from ..services import diarization, library
 from ..services.jobs import JobError
@@ -15,6 +15,7 @@ from .jobs import JOBS
 
 LANGS = ("transcript", "en")
 ACTIVE = ("queued", "running")
+TICKABLE = {"checklist": "items", "brief": "action_items"}      # kind -> the list whose items carry `done`
 RUN_COLS = ("a.id, a.group_id, a.stt_run_id, a.kind, a.model_id, a.output_language, a.status, a.error, a.wall_ms, "
             "a.tokens_in, a.tokens_out, a.tok_per_s, a.finish_reason, a.schema_valid, a.validation_errors, "
             "a.retry_of, a.params, a.created_at, a.started_at, a.finished_at, a.diarization_run_id, "
@@ -268,18 +269,48 @@ def add_analyses_routes(app, settings, pool_key, registry):
             row = await (await c.execute("SELECT kind FROM output WHERE id=%s", (oid,))).fetchone() if oid else None
             if row is None:
                 return err("output not found", 404)
-            if row["kind"] != "checklist":
-                return err("only checklist items can be ticked", 409)
+            if row["kind"] not in TICKABLE:
+                return err("only checklist and brief items can be ticked", 409)
+            key = TICKABLE[row["kind"]]
             try:
                 idx = int(request.match_info["idx"])
             except ValueError:
                 idx = -1
             upd = await (await c.execute(
-                "UPDATE output SET content = jsonb_set(content, ARRAY['items', %s::text, 'done'], to_jsonb(%s::boolean)) "
-                "WHERE id=%s AND %s >= 0 AND jsonb_array_length(content->'items') > %s "
-                "RETURNING content->'items'->%s AS item", (idx, body["done"], oid, idx, idx, idx))).fetchone()
+                "UPDATE output SET content = jsonb_set(content, ARRAY[%s, %s::text, 'done'], to_jsonb(%s::boolean)) "
+                "WHERE id=%s AND %s >= 0 AND jsonb_array_length(content->%s) > %s "
+                "RETURNING content->%s->%s AS item", (key, idx, body["done"], oid, idx, key, idx, key, idx))).fetchone()
         if upd is None:
             return err("item not found", 404)
+        return web.json_response({"ok": True, "item": upd["item"]})
+
+    async def patch_decision(request):
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or "feedback" not in body or body["feedback"] not in (None, "right", "wrong") \
+                or isinstance(body["feedback"], bool):
+            return err("expected {\"feedback\": \"right\"|\"wrong\"|null}", 422)
+        oid = library.as_uuid(request.match_info["id"])
+        async with pool(request).connection() as c:
+            row = await (await c.execute("SELECT kind FROM output WHERE id=%s", (oid,))).fetchone() if oid else None
+            if row is None:
+                return err("output not found", 404)
+            if row["kind"] != "brief":
+                return err("only a brief has decisions to mark", 409)
+            try:
+                idx = int(request.match_info["idx"])
+            except ValueError:
+                idx = -1
+            new = ("jsonb_set(content, ARRAY['decisions', %s::text, 'feedback'], to_jsonb(%s::text))" if body["feedback"]
+                   else "content #- ARRAY['decisions', %s::text, 'feedback']")
+            args = (idx, body["feedback"]) if body["feedback"] else (idx,)
+            upd = await (await c.execute(
+                f"UPDATE output SET content = {new} WHERE id=%s AND %s >= 0 AND jsonb_array_length(content->'decisions') > %s "
+                "RETURNING content->'decisions'->%s AS item", (*args, oid, idx, idx, idx))).fetchone()
+        if upd is None:
+            return err("decision not found", 404)
         return web.json_response({"ok": True, "item": upd["item"]})
 
     def md_response(request, text, filename):
@@ -299,6 +330,23 @@ def add_analyses_routes(app, settings, pool_key, registry):
         return md_response(request, markdown.render_output(row["kind"], quotes.locate(row["content"], segs)),
                            f"{row['kind']}-{str(row['group_id'])[:8]}.md")
 
+    async def output_email(request):
+        oid = library.as_uuid(request.match_info["id"])
+        async with pool(request).connection() as c:
+            row = await (await c.execute(
+                "SELECT o.kind, o.content, a.output_language, r.title, r.started_at, s.language, "
+                "CASE WHEN s.language IS NULL OR s.language = 'auto' THEN COALESCE(s.text, (SELECT string_agg(t.text, ' ' "
+                "ORDER BY t.idx) FROM transcript_segment t WHERE t.stt_run_id=s.id), '') END AS text "
+                "FROM output o JOIN analysis_run a ON a.id=o.analysis_run_id JOIN stt_run s ON s.id=a.stt_run_id "
+                "JOIN recording r ON r.id=s.recording_id WHERE o.id=%s", (oid,))).fetchone() if oid else None
+        if row is None:
+            return err("output not found", 404)
+        if row["kind"] != "brief":
+            return err("only a brief has a follow-up email", 409)
+        text = email.render(row["content"], row["title"], row["started_at"].astimezone().date(),
+                            language_name(row["language"], row["text"], row["output_language"]))
+        return web.Response(body=text.encode("utf-8"), headers={"Content-Type": "text/plain; charset=utf-8"})
+
     async def group_md(request):
         g = await group_of(request)
         outs = [(k["kind"], k["output"]["content"]) for k in (g["kinds"] if g else []) if k["output"]]
@@ -314,4 +362,6 @@ def add_analyses_routes(app, settings, pool_key, registry):
     app.router.add_get("/api/analyses/{group_id}", get_)
     app.router.add_get("/api/analyses/{group_id}/markdown", group_md)
     app.router.add_patch("/api/outputs/{id}/items/{idx}", patch_item)
+    app.router.add_patch("/api/outputs/{id}/decisions/{idx}", patch_decision)
     app.router.add_get("/api/outputs/{id}/markdown", output_md)
+    app.router.add_get("/api/outputs/{id}/email", output_email)

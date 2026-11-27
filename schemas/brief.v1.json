@@ -77,6 +77,12 @@
               "null"
             ]
           },
+          "feedback": {
+            "enum": [
+              "right",
+              "wrong"
+            ]
+          },
           "verified": {
             "type": "boolean"
           }

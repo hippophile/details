@@ -49,7 +49,7 @@ def _brief_lines(c):
         out = [f"{pad}- changed from: {_one(d['text'])}{at(d)}"] if depth else [
             f"- {_one(d['text'])}{_meta(d)}", *([f"  > “{_one(d['quote'])}”{at(d)}"] if d.get("quote") else [])]
         for r in d.get("replaces") or []:
-            if r in by:
+            if r in by and by[r].get("feedback") != "wrong":
                 out += decision(by[r], depth + 1)
         return out
 
@@ -61,8 +61,11 @@ def _brief_lines(c):
         state = f"settled by: {_one(by[x['settled_by']]['text'])}" if x.get("settled_by") in by else "still open"
         return [f"- {_one(x['topic'])} ({state})"] + [l for p in x["positions"] for l in position(p)]
 
-    final = [d for d in c["decisions"] if d.get("status") != "replaced"]
+    final = [d for d in c["decisions"] if d.get("status") != "replaced" and d.get("feedback") != "wrong"]
     decided = [l for d in final for l in decision(d, 0)] or ["Nothing was decided."]
+    wrong = sum(1 for d in c["decisions"] if d.get("feedback") == "wrong")
+    if wrong:
+        decided.append(f"_{wrong} decision marked wrong is not shown._" if wrong == 1 else f"_{wrong} decisions marked wrong are not shown._")
     if c.get("links") == "failed":
         decided.insert(0, "_Could not work out which decisions replaced earlier ones._")
     lines = ["# Brief", "", _one(c["summary"])]

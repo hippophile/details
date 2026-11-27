@@ -1,0 +1,13 @@
+Subject: Team meeting — follow-up (27/11/2026)
+
+We talked about the deploy.
+
+Decided:
+- Deploy to 2 branches first
+
+To do:
+- Write the documentation — no owner yet
+- Send the offer — Nick, by 01/12/2026
+
+Open questions:
+- Which model?

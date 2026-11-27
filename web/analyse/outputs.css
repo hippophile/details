@@ -17,6 +17,12 @@
 .ck input { width:18px; height:18px; flex:none; align-self:center; }
 .ck label { color:var(--fg); font-size:16px; flex:1 1 240px; cursor:pointer; }
 .ck input:checked + label { text-decoration:line-through; color:var(--muted); }
+.item.ck { list-style:none; margin-left:-20px; }
+.item.ck input:checked + label { text-decoration:line-through; color:var(--muted); }
+.item.wrong > span:first-child, .item.wrong > .quote-play { text-decoration:line-through; color:var(--muted); }
+.fb { margin-left:8px; white-space:nowrap; }
+.fb-btn { background:none; border:1px solid var(--line); border-radius:6px; padding:0 6px; margin-right:4px; font-size:12px; cursor:pointer; color:var(--muted); }
+.fb-btn[aria-pressed="true"] { color:var(--fg); border-color:var(--fg); }
 .item .quote, .ck .quote { flex-basis:100%; margin-left:28px; font-size:13px; color:var(--muted); font-style:italic; }
 .item .meta, .ck .meta { font-size:13px; }
 .quote-play { display:block; background:none; border:0; padding:0; font-family:inherit; text-align:left; cursor:pointer; color:var(--accent); font-style:normal; }

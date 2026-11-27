@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds } = createRequire(import.meta.url)("../../web/analyse/outputs.js");
+const { canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl } = createRequire(import.meta.url)("../../web/analyse/outputs.js");
 
 test("Start needs a chosen model, at least one kind, a done transcript and no running analysis", () => {
   assert.equal(canStart({ model: "", kinds: ["tags"], run: "r", busy: false }), false);
@@ -131,7 +131,8 @@ test("disagreements say still open or settled by the decision, and list each pos
 test("to do shows owner and due, questions and chapters jump to their time", () => {
   const v = briefView(BRIEF);
   const t = sec(v, "todo").items[0];
-  assert.equal(t.text, "☐ Write docs");
+  assert.equal(t.text, "Write docs");          // a checkbox now, not a glyph
+  assert.deepEqual([t.tick, t.done], [0, false]);
   assert.equal(t.meta, "owner: Nikos · due: 2026-12-01");
   assert.equal(sec(v, "questions").items[0].text, "? Which model");
   const ch = sec(v, "chapters").items;
@@ -165,4 +166,34 @@ test("a brief that had items dropped says so in one line", () => {
   assert.deepEqual(briefView({ ...BRIEF, dropped_not_meeting: { decisions: 1, disagreements: 0, action_items: 0 } }).notes,
     ["Not a meeting: 1 item the model proposed was left out."]);
   assert.deepEqual(briefView({ ...BRIEF, dropped_not_meeting: { decisions: 0, disagreements: 0, action_items: 0 } }).notes, []);
+});
+
+test("pressing the active feedback button clears it, pressing the other one switches", () => {
+  assert.equal(nextFeedback(undefined, "wrong"), "wrong");
+  assert.equal(nextFeedback("wrong", "wrong"), null);
+  assert.equal(nextFeedback("wrong", "right"), "right");
+  assert.equal(nextFeedback("right", "right"), null);
+});
+
+test("each listed decision keeps its stored index and mark; a wrong one stays listed, flagged", () => {
+  const c = JSON.parse(JSON.stringify(BRIEF));
+  c.decisions.push({ id: "d3", text: "Third", quote: "q3", status: "final", replaces: [], feedback: "wrong" });
+  const d = sec(briefView(c), "decided").items;
+  assert.deepEqual(d.map((x) => [x.text, x.mark, x.feedback ?? null, x.wrong]), [["✓ Ship to 2 first", 1, null, false], ["✓ Third", 2, "wrong", true]]);
+  assert.equal(d[0].sub[0].mark, null);           // "changed from" lines have no buttons
+  assert.equal(sec(briefView(BRIEF), "todo").items[0].tick, 0);
+  assert.equal(sec(briefView(BRIEF), "questions").items[0].tick, null);
+});
+
+test("a ticked to-do is done in the view", () => {
+  const c = JSON.parse(JSON.stringify(BRIEF));
+  c.action_items[0].done = true;
+  assert.equal(sec(briefView(c), "todo").items[0].done, true);
+});
+
+test("the follow-up email is offered for a brief with an output, never for other kinds", () => {
+  assert.equal(emailUrl({ kind: "brief", output: { id: "o1" } }), "/api/outputs/o1/email");
+  assert.equal(emailUrl({ kind: "brief", output: null }), null);
+  assert.equal(emailUrl({ kind: "notes", output: { id: "o2" } }), null);
+  assert.equal(emailUrl(undefined), null);
 });

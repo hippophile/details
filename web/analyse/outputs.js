@@ -43,23 +43,29 @@
   function promptsText(prompts, versions) {
     return Object.keys(prompts || {}).filter((k) => (versions[k] || []).length > 1).map((k) => `${k} v${prompts[k]}`).join(", ");
   }
+  // Feedback button press: the active one clears the mark, any other sets it.
+  function nextFeedback(current, pressed) { return current === pressed ? null : pressed; }
+  // The follow-up email exists for a brief that has an output.
+  function emailUrl(kd) { return kd && kd.kind === "brief" && kd.output ? `/api/outputs/${kd.output.id}/email` : null; }
   // ---- Brief: the view as plain data (the page turns it into DOM with textContent) -----------------------
   const KINDS = ["brief", "debrief", "notes", "checklist", "tags"];
   function tabKinds(have) { return KINDS.filter((k) => have.includes(k)); }
   // item = { text, meta, quote (an object with quote/at_ms/verified, or null), jump (ms or null), unverified, sub: [] }
   function briefView(c) {
     const decisions = c.decisions || [], byId = Object.fromEntries(decisions.filter((d) => d.id).map((d) => [d.id, d]));
-    const mk = (text, o) => Object.assign({ text, meta: "", quote: null, jump: null, after: false, unverified: false, sub: [] }, o);
+    const mk = (text, o) => Object.assign({ text, meta: "", quote: null, jump: null, after: false, unverified: false, sub: [],
+      tick: null, done: false, mark: null, feedback: null, wrong: false }, o);
     const changed = (d) => mk("changed from: " + d.text, { jump: typeof d.at_ms === "number" ? d.at_ms : null, after: true,
       sub: (d.replaces || []).filter((r) => byId[r]).map((r) => changed(byId[r])) });
-    const decided = decisions.filter((d) => d.status !== "replaced").map((d) => mk("✓ " + d.text, { quote: d, unverified: d.verified === false,
+    const decided = decisions.map((d, i) => [d, i]).filter(([d]) => d.status !== "replaced").map(([d, i]) => mk("✓ " + d.text, { quote: d, unverified: d.verified === false,
+      mark: i, feedback: d.feedback || null, wrong: d.feedback === "wrong",
       sub: (d.replaces || []).filter((r) => byId[r]).map((r) => changed(byId[r])) }));
     const disagreed = (c.disagreements || []).map((x) => {
       const by = byId[x.settled_by];
       return mk(`⚡ ${x.topic} — ${by ? "settled by: " + by.text : "still open"}`,
         { sub: x.positions.map((p) => mk(`${p.who || "Unknown speaker"}: ${p.stance}`, { quote: p, unverified: p.verified === false })) });
     });
-    const todo = (c.action_items || []).map((a) => mk("☐ " + a.text, { meta: itemMeta(a), quote: a, unverified: a.verified === false }));
+    const todo = (c.action_items || []).map((a, i) => mk(a.text, { meta: itemMeta(a), quote: a, unverified: a.verified === false, tick: i, done: !!a.done }));
     const questions = (c.open_questions || []).map((q) => mk("? " + q.text, { quote: q, unverified: q.verified === false }));
     const chapters = (c.chapters || []).map((h) => typeof h.at_ms === "number" ? mk(`${fmtClock(h.at_ms)} ${h.title}`, { jump: h.at_ms }) : mk(h.title));
     const sections = [{ key: "decided", heading: "Decided", empty: "Nothing was decided.", items: decided },
@@ -74,7 +80,7 @@
     if ((c.script_warnings || []).length) notes.push("Some text is in an unexpected alphabet.");
     return { title: "BRIEF · " + c.kind_of_recording, notes, summary: c.summary, sections };
   }
-  const exported = { canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds };
+  const exported = { canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
   if (typeof module !== "undefined" && module.exports) { module.exports = exported; return; }
 
   // ---- page ---------------------------------------------------------------------------------------------
@@ -243,6 +249,9 @@
     const out = kd && kd.output;
     $("aiCopy").disabled = $("aiDownload").disabled = !out;
     $("aiCopy").onclick = () => copyMd(`/api/outputs/${out.id}/markdown`);
+    const mail = emailUrl(kd);
+    $("aiEmail").hidden = !mail;
+    $("aiEmail").onclick = () => copyMd(mail, "Copied the email.");
     $("aiDownload").onclick = () => download(`/api/outputs/${out.id}/markdown?download=1`);
     const any = g.kinds.some((x) => x.output);
     $("aiCopyAll").disabled = $("aiDownloadAll").disabled = !any;
@@ -281,7 +290,7 @@
     }
     const c = kd.output.content;
     if (countsLine(kd)) panel.appendChild(el("div", { className: "meta" }, countsLine(kd)));
-    if (kd.kind === "brief") briefPanel(panel, c);
+    if (kd.kind === "brief") briefPanel(panel, c, kd.output.id);
     else if (kd.kind === "checklist") { panel.appendChild(el("h3", null, c.title)); panel.appendChild(checklist(kd.output.id, c.items)); }
     else if (kd.kind === "tags") panel.appendChild(tagPills(c.tags));
     else if (kd.kind === "notes") {
@@ -294,7 +303,7 @@
     }
   }
 
-  function briefPanel(panel, c) {
+  function briefPanel(panel, c, outputId) {
     const v = briefView(c);
     panel.appendChild(el("h3", null, v.title));
     for (const n of v.notes) panel.appendChild(el("div", { className: "bad-note" }, n));
@@ -302,25 +311,71 @@
     for (const s of v.sections) {
       panel.appendChild(el("h3", null, s.heading));
       if (!s.items.length) { panel.appendChild(el("div", { className: "meta" }, s.empty)); continue; }
-      panel.appendChild(briefList(s.items, s.key === "chapters" ? "chapters" : null));
+      panel.appendChild(briefList(s.items, s.key === "chapters" ? "chapters" : null, outputId));
     }
   }
-  function briefList(items, cls) {
+  function briefList(items, cls, outputId) {
     const ul = el("ul", cls ? { className: cls } : null);
     for (const x of items) {
       const li = el("li", { className: "item" + (x.unverified ? " unverified" : "") });
-      if (x.jump !== null) {
+      if (x.tick !== null) {
+        const box = tickBox(outputId, x.tick, x.done), lab = el("label", null, x.text);
+        lab.htmlFor = box.id;
+        li.classList.add("ck");
+        li.append(box, lab);
+      } else if (x.jump !== null) {
         const b = el("button", { type: "button", className: "quote quote-play", title: "Play the recording from here" },
           x.after ? `${x.text} ▶ ${fmtClock(x.jump)}` : "▶ " + x.text);
         b.onclick = () => seekTo($("player"), x.jump);
         li.appendChild(b);
       } else li.appendChild(el("span", null, x.text));
+      if (x.wrong) li.classList.add("wrong");
       if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
+      if (x.mark !== null) li.appendChild(feedbackButtons(li, outputId, x));
       if (x.quote && x.quote.quote) li.appendChild(quoteNode(x.quote));
-      if (x.sub.length) li.appendChild(briefList(x.sub));
+      if (x.sub.length) li.appendChild(briefList(x.sub, null, outputId));
       ul.appendChild(li);
     }
     return ul;
+  }
+  // ✓ / ✗ on a decision: PATCH the mark, then show it (wrong = struck through and "marked wrong"); a failed save changes nothing.
+  function feedbackButtons(li, outputId, x) {
+    const wrap = el("span", { className: "fb" }), note = el("span", { className: "meta fb-note" }, x.wrong ? " marked wrong" : "");
+    const btns = {};
+    const show = () => {
+      for (const [v, b] of Object.entries(btns)) b.setAttribute("aria-pressed", String(x.feedback === v));
+      li.classList.toggle("wrong", x.feedback === "wrong");
+      note.textContent = x.feedback === "wrong" ? " marked wrong" : "";
+    };
+    for (const [v, glyph, label] of [["right", "✓", "Mark this decision right"], ["wrong", "✗", "Mark this decision wrong"]]) {
+      const b = el("button", { type: "button", className: "fb-btn", title: label }, glyph);
+      b.setAttribute("aria-label", label);
+      b.onclick = async () => {
+        const want = nextFeedback(x.feedback, v);
+        try {
+          await api(`/api/outputs/${outputId}/decisions/${x.mark}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ feedback: want }) });
+          x.feedback = want;
+          show();
+          msg("");
+        } catch (e) { msg("Could not save the mark: " + e.message, true); }
+      };
+      btns[v] = b;
+      wrap.appendChild(b);
+    }
+    wrap.appendChild(note);
+    show();
+    return wrap;
+  }
+  function tickBox(outputId, i, done) {
+    const box = el("input", { type: "checkbox", id: `ck-${outputId}-${i}`, checked: !!done });
+    box.onchange = async () => {
+      const want = box.checked;
+      try {
+        await api(`/api/outputs/${outputId}/items/${i}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: want }) });
+        msg("");
+      } catch (e) { box.checked = !want; msg("Could not save the tick: " + e.message, true); }
+    };
+    return box;
   }
   function itemNode(it, tag) {
     const li = el(tag || "li", { className: "item" + (it.verified === false ? " unverified" : "") });
@@ -357,16 +412,9 @@
     const ul = el("ul", { className: "ckl" });
     items.forEach((it, i) => {
       const li = el("li", { className: "ck" + (it.verified === false ? " unverified" : "") });
-      const box = el("input", { type: "checkbox", id: `ck-${outputId}-${i}`, checked: !!it.done });
+      const box = tickBox(outputId, i, it.done);
       const lab = el("label", null, it.text);
       lab.htmlFor = box.id;
-      box.onchange = async () => {
-        const want = box.checked;
-        try {
-          await api(`/api/outputs/${outputId}/items/${i}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: want }) });
-          msg("");
-        } catch (e) { box.checked = !want; msg("Could not save the tick: " + e.message, true); }
-      };
       li.append(box, lab);
       const meta = itemMeta(it);
       if (meta) li.appendChild(el("span", { className: "meta" }, meta));
@@ -377,12 +425,12 @@
   }
 
   // ---- Markdown copy / download -------------------------------------------------------------------------
-  async function copyMd(url) {
+  async function copyMd(url, done) {
     try {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       await navigator.clipboard.writeText(await r.text());
-      msg("Copied Markdown to the clipboard.");
+      msg(done || "Copied Markdown to the clipboard.");
     } catch (e) { msg("Copy failed: " + e.message, true); }
   }
   function download(url) {
