@@ -45,3 +45,10 @@ Only the immediately previous meeting is carried, not a chain.
 - **Links point at the right transcript:** carry-over items carry `stt_run_id`; the link is
   `/analyse?rec=<id>&run=<stt_run_id>&t=<ms>`; `analyse.js` boot selects `run` when present (else `pickRun`) and
   seeks to `t` once the audio metadata is loaded.
+
+## Follow-up from the browser check (orchestrator, 2026-11-27)
+Carry-over API is correct (`ddd` in series with `meeting-A` → 4 open to-dos), but the block lives inside the
+Brief tab, and the Write-up card is hidden when the recording has no write-up yet — exactly the "next meeting, before
+its Brief" case. Fix: carry-over is its own card `#carryCard` directly after the Recording card, shown whenever
+`previous` is not null, independent of any write-up; removed from the Brief tab. Test: page test for card position;
+JS test that it renders with no analysis groups.
