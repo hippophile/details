@@ -2,6 +2,7 @@
 from aiohttp import web
 
 from ..services import library, series
+from ..services.pipeline import ON_NEW
 
 
 def add_recordings_routes(app, settings, pool_key):
@@ -71,6 +72,8 @@ def add_recordings_routes(app, settings, pool_key):
             it = await library.import_upload(pool(request), settings, await request.multipart(), request.content_length)
         except library.ImportError_ as e:
             return web.json_response({"error": e.message}, status=e.status)
+        if ON_NEW in request.app:      # [pipeline] on_new
+            await request.app[ON_NEW](it["id"])
         return web.json_response(it, status=201)
 
     app.router.add_get("/api/recordings", list_)

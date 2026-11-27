@@ -141,6 +141,26 @@ class Diarization:
 
 
 @dataclass(frozen=True)
+class Pipeline:
+    """One-click Transcribe + Brief (one-click-brief). Models and kinds are checked against models.toml at startup."""
+    stt_model: str = "whisper-large"      # models.toml [stt.<id>]
+    also: str = "en,de"                   # comma-separated extra languages (must be in stt.extra_languages); empty = none
+    llm_model: str = "gemma-12b"          # models.toml [llm.<id>]
+    kinds: str = "brief"                  # comma-separated analysis kinds
+    on_new: bool = False                  # true = every saved take and imported file starts the chain by itself
+
+    def also_list(self):
+        return csv(self.also)
+
+    def kinds_list(self):
+        return csv(self.kinds)
+
+
+def csv(value):
+    return [c.strip() for c in value.split(",") if c.strip()]
+
+
+@dataclass(frozen=True)
 class Settings:
     server: Server
     paths: Paths
@@ -154,6 +174,7 @@ class Settings:
     llm: Llm
     live: Live
     diarization: Diarization
+    pipeline: Pipeline
     import_: Import   # config section [import]; trailing underscore because `import` is a keyword
 
 
@@ -247,6 +268,14 @@ def _v_diarization(s):
         raise ValueError("diarization.progress_min_interval_s: must be >= 0")
 
 
+def _v_pipeline(s):
+    for k in ("stt_model", "llm_model"):
+        if not getattr(s, k).strip():
+            raise ValueError(f"pipeline.{k}: must not be empty")
+    if not s.kinds_list():
+        raise ValueError("pipeline.kinds: must name at least one kind")
+
+
 def _v_import(s):
     if s.max_mb <= 0:
         raise ValueError("import.max_mb: must be > 0")
@@ -287,7 +316,7 @@ SECTIONS = {"server": (Server, _v_server), "paths": (Paths, _v_paths),
             "record": (Record, _v_record), "trash": (Trash, _v_trash), "import": (Import, _v_import),
             "models": (Models, _v_models), "runner": (Runner, _v_runner),
             "stt": (Stt, _v_stt), "llm": (Llm, _v_llm), "live": (Live, _v_live),
-            "diarization": (Diarization, _v_diarization)}
+            "diarization": (Diarization, _v_diarization), "pipeline": (Pipeline, _v_pipeline)}
 DEVICES = ("cpu", "mps")
 # keys that may only come from the environment / .env, never from config.toml: (section, key) -> variable to use
 ENV_ONLY = {("diarization", "hf_token"): "HF_TOKEN"}

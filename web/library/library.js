@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const rows = $("rows"), statusEl = $("status"), q = $("q"), dlg = $("confirmDlg");
-  let trashView = false, timer = null, seq = 0, seriesFilter = "", lastList = [];
+  let trashView = false, timer = null, seq = 0, seriesFilter = "", lastList = [], pipe = null, poll = null;
 
   function say(msg, bad) { statusEl.textContent = msg || ""; statusEl.className = bad ? "err" : ""; }
   function fmtDur(ms) {
@@ -34,6 +34,20 @@
     if (label) td.dataset.label = label;
     tr.appendChild(td);
     return td;
+  }
+
+  // Brief column: none / queued / running / done (links to Analyse) / failed
+  function briefCell(tr, r) {
+    const td = cell(tr, "", "brief", "Brief"), b = r.brief;
+    if (!b) { td.textContent = "none"; return; }
+    if (b.status === "done") td.appendChild(el("a", { href: `/analyse?rec=${encodeURIComponent(r.id)}&run=${encodeURIComponent(b.stt_run_id)}` }, "done"));
+    else td.textContent = b.status;
+  }
+  async function oneClick(r, btn) {
+    btn.disabled = true;
+    try { await api(`/api/recordings/${r.id}/pipeline`, { method: "POST" }); say(`Started: "${r.title}" is being transcribed, then the Brief is written.`); }
+    catch (e) { say("Could not start: " + e.message, true); }
+    load();
   }
 
   function confirmTrash(title) {
@@ -119,6 +133,7 @@
       cell(tr, fmtDur(r.duration_ms), "num", "Length");
       cell(tr, fmtSize(r.size_bytes), "num", "Size");
       cell(tr, String(r.runs_count), "num", "Runs");
+      briefCell(tr, r);
       const act = el("td", { className: "actions" });
       if (trashView) {
         const b = el("button", { type: "button", className: "btn sm" }, "Restore");
@@ -131,6 +146,8 @@
         const play = el("button", { type: "button", className: "btn sm" }, "Play");
         play.onclick = () => addPlayer(r, t, play);
         const ana = el("a", { className: "btn sm ghost", href: `/analyse?rec=${encodeURIComponent(r.id)}` }, "Analyse");
+        const one = el("button", { type: "button", className: "btn sm", title: pipe ? pipe.title : "Transcribe, then write the Brief" }, "Transcribe + Brief");
+        one.onclick = () => oneClick(r, one);
         const ren = el("button", { type: "button", className: "btn sm ghost" }, "Edit");
         ren.onclick = () => startRename(r, t, [...new Set(lastList.map((x) => x.series).filter(Boolean))].sort());
         const del = el("button", { type: "button", className: "btn sm ghost" }, "Delete");
@@ -139,7 +156,7 @@
           try { await api(`/api/recordings/${r.id}`, { method: "DELETE" }); say("Moved to trash."); load(); }
           catch (e) { say("Delete failed: " + e.message, true); }
         };
-        act.append(play, ana, ren, del);
+        act.append(play, one, ana, ren, del);
       }
       tr.appendChild(act);
       rows.appendChild(tr);
@@ -153,8 +170,11 @@
     if (trashView) p.set("trash", "1");
     if (seriesFilter) p.set("series", seriesFilter);
     try {
+      if (!pipe) pipe = await api("/api/pipeline").catch(() => null);      // only its title (which models) is needed
       const list = await api("/api/recordings?" + p);
       if (my === seq) render(list);
+      clearTimeout(poll);
+      if (my === seq && list.some((x) => x.brief && ["queued", "running"].includes(x.brief.status))) poll = setTimeout(load, 5000);
     } catch (e) { say("Could not load the library: " + e.message, true); }
   }
 

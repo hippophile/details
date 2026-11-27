@@ -16,8 +16,8 @@ def test_newest_first_and_fields(db, db_url, mk_settings):
         return await r.json()
     j = run_app(mk_settings, fn)
     assert titles(j) == ["late", "early"]
-    assert set(j[0]) == {"id", "title", "started_at", "duration_ms", "size_bytes", "runs_count", "deleted_at", "series"}
-    assert j[0]["runs_count"] == 0 and j[0]["deleted_at"] is None and j[0]["size_bytes"] == 1000
+    assert set(j[0]) == {"id", "title", "started_at", "duration_ms", "size_bytes", "runs_count", "deleted_at", "series", "brief"}
+    assert j[0]["brief"] is None and j[0]["runs_count"] == 0 and j[0]["deleted_at"] is None and j[0]["size_bytes"] == 1000
 
 
 def test_search_case_insensitive(db, db_url, mk_settings):
@@ -65,3 +65,26 @@ def test_get_one_and_unknown(db, db_url, mk_settings):
         return ok.status, (await ok.json())["title"], (await c.get("/api/recordings/not-a-uuid")).status, \
             (await c.get("/api/recordings/00000000-0000-0000-0000-000000000000")).status
     assert run_app(mk_settings, fn) == (200, "one", 404, 404)
+
+
+def test_brief_status_is_the_newest_brief_of_the_recording(db, db_url, mk_settings):
+    from llm_helpers import seed_run
+    s = mk_settings(db_url)
+    none = seed(db, s, "none")
+    rid, run_id = seed_run(db, s, title="with")
+    other, other_run = seed_run(db, s, title="tags only")
+
+    def add(run, kind, status, at):
+        db.execute("INSERT INTO analysis_run (group_id, stt_run_id, kind, model_id, status, created_at) "
+                   "VALUES (gen_random_uuid(), %s, %s, 'gemma-12b', %s, now() + %s * interval '1 minute')",
+                   (run, kind, status, at))
+    add(run_id, "brief", "failed", 0)
+    add(run_id, "brief", "running", 1)
+    add(run_id, "tags", "done", 2)
+    add(other_run, "tags", "done", 0)
+
+    async def fn(c, s):
+        return {r["id"]: r["brief"] for r in await (await c.get("/api/recordings")).json()}
+    got = run_app(mk_settings, fn)
+    assert got[none] is None and got[other] is None
+    assert got[rid] == {"status": "running", "stt_run_id": run_id}

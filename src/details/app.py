@@ -11,6 +11,7 @@ from .api.diarization import add_diarization_routes
 from .api.insights import add_insights_routes
 from .api.jobs import JOBS, STREAM_HUB, add_jobs_routes
 from .api.models import add_models_routes
+from .api.pipeline import add_pipeline_routes
 from .api.prompts import add_prompts_routes
 from .api.record import add_record_routes
 from .api.recordings import add_recordings_routes
@@ -26,7 +27,7 @@ from .runner.memory import MemoryManager, VmStatMemInfo
 from .runner.runner import JobRunner
 from .runner.steps import steps as default_steps
 from .security import local_only
-from .services import recordings, scripts, stt_runs, trash
+from .services import pipeline, recordings, scripts, stt_runs, trash
 from .services.jobs import JobService
 from .services.models import load_registry, resolve_path
 from .settings import REPO_ROOT, Settings, SettingsError
@@ -40,7 +41,7 @@ RUNNER = web.AppKey("runner", JobRunner)
 LEASE = web.AppKey("lease", GpuLease)          # the ONE GpuLease: the runner and the live assistant share it
 JOBLOGS = web.AppKey("joblogs", JobLogs)
 STEP_MODULES = ("details.runner.steps_stt", "details.runner.steps_analyse",
-                "details.runner.steps_diar")   # owned by stt-runs / llm-outputs / speakers-diarization
+                "details.runner.steps_diar", "details.runner.steps_pipeline")   # owned by stt-runs / llm-outputs / speakers-diarization / one-click-brief
 
 
 def check_live_models(settings, registry):
@@ -59,6 +60,13 @@ def check_diarization_model(settings, registry):
     """Startup: [diarization] model must be a [diar.<id>] block of models.toml."""
     if settings.diarization.model not in registry.diar:
         raise SettingsError(f"diarization.model: '{settings.diarization.model}' is not a [diar.<id>] entry in models.toml")
+
+
+def check_pipeline(settings, registry):
+    """Startup: [pipeline] must name an STT model, an LLM and known kinds (`also` is checked per start)."""
+    msg = pipeline.check_config(settings, registry)
+    if msg:
+        raise SettingsError(msg)
 
 
 def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(), step_registry=None,
@@ -100,6 +108,7 @@ def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(
     registry = load_registry(resolve_path(settings))
     check_live_models(settings, registry)
     check_diarization_model(settings, registry)
+    check_pipeline(settings, registry)
     ctl = Controller(lm_transport or CliTransport(settings))
     memory = MemoryManager(ctl, registry, settings, meminfo or VmStatMemInfo())
     app[LIVE] = LiveManager(settings, registry, lease, memory, clock=live_clock)   # takes the ONE shared lease
@@ -116,6 +125,11 @@ def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(
     add_analyses_routes(app, settings, POOL, registry)
     add_comparisons_routes(app, settings, POOL, registry)
     add_prompts_routes(app, settings, POOL)
+    add_pipeline_routes(app, settings, POOL, registry)
+
+    async def on_new(recording_id):      # [pipeline] on_new: called by the record and import paths after the save
+        await pipeline.auto_start(app[POOL], app.get(JOBS), registry, settings, recording_id)
+    app[pipeline.ON_NEW] = on_new
 
     async def recover_hook(app):
         await recordings.recover_all(app[POOL], settings)
@@ -145,6 +159,8 @@ def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(
     async def runner_hook(app):
         svc = JobService(app[POOL], step_registry, registry, joblogs=joblogs)
         app[JOBS] = svc
+        from .runner import steps_pipeline
+        steps_pipeline.bind(app[POOL], jobs=svc, registry=registry, settings=settings)
         app[RUNNER] = JobRunner(svc, settings, memory, step_registry, lease=lease, joblogs=joblogs)
         await app[RUNNER].start()
 

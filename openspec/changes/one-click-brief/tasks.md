@@ -1,9 +1,9 @@
 # Tasks: one-click-brief
 ## 1. Tests first (red; paste failures)
-- [ ] 1.1 Settings `[pipeline]`. 1.2 POST route + validation. 1.3 `then_analyse` step (success, STT failed, refused).
-- [ ] 1.4 `on_new` for import and record finalise (fakes). 1.5 Library column + buttons (JS/page tests).
+- [x] 1.1 Settings `[pipeline]`. 1.2 POST route + validation. 1.3 `then_analyse` step (success, STT failed, refused).
+- [x] 1.4 `on_new` for import and record finalise (fakes). 1.5 Library column + buttons (JS/page tests).
 ## 2. Implement (green)
-- [ ] 2.1 settings/config. 2.2 service + route. 2.3 step + app wiring. 2.4 hooks. 2.5 pages. 2.6 `make test` once.
+- [x] 2.1 settings/config. 2.2 service + route. 2.3 step + app wiring. 2.4 hooks. 2.5 pages. 2.6 `make test` once.
 ## 3. Prove (orchestrator)
 - [ ] 3.1 Real one-click run in the app.
 ## 4. Close (orchestrator)

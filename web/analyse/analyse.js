@@ -71,6 +71,19 @@
     } catch (e) { say("Could not start: " + e.message, true); syncStart(); }
   };
 
+  // "Transcribe + Brief": the [pipeline] choice of the server; its title names the models
+  api("/api/pipeline").then((p) => { $("oneClick").title = p.title; }).catch(() => { /* the default title stays */ });
+  $("oneClick").onclick = async () => {
+    $("oneClick").disabled = true;
+    try {
+      const r = await api(`/api/recordings/${rec}/pipeline`, { method: "POST" });
+      say("");
+      await loadRuns();
+      watch(r.job_id);
+    } catch (e) { say("Could not start: " + e.message, true); }
+    $("oneClick").disabled = false;
+  };
+
   // ---- progress -----------------------------------------------------------------------------------------
   function show(j) {
     const pct = j.step_progress != null ? j.step_progress : j.pct;

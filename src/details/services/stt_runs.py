@@ -88,8 +88,9 @@ async def check_model(registry, settings, model_id, language, also=None):
 
 
 async def start_run(pool, jobs, registry, settings, recording_id, model_id, *, language="el", vocab_hint=False,
-                    initial_prompt=None, window_s=None, also=None):
-    """Insert a queued run + enqueue its job -> (stt_run_id, job_id). StartError(404) for an unknown recording."""
+                    initial_prompt=None, window_s=None, also=None, then=None):
+    """Insert a queued run + enqueue its job -> (stt_run_id, job_id). StartError(404) for an unknown recording.
+    then (one-click-brief): params of a `then_analyse` step appended after the transcription (stt_run_id is added)."""
     entry = registry.stt.get(model_id)
     if entry is None:
         raise StartError(422, f"unknown model_id '{model_id}'")
@@ -109,9 +110,11 @@ async def start_run(pool, jobs, registry, settings, recording_id, model_id, *, l
                               (recording_id, entry.engine, model_id, Jsonb(run_settings),
                                language if language != "auto" else None))
         run_id = str((await cur.fetchone())["id"])
+    steps = [{"name": "stt_transcribe", "params": {"stt_run_id": run_id}}]
+    if then is not None:
+        steps.append({"name": "then_analyse", "params": {"stt_run_id": run_id, **then}})
     try:
-        job_id = await jobs.enqueue("stt", recording_id, [{"name": "stt_transcribe",
-                                                           "params": {"stt_run_id": run_id}}])
+        job_id = await jobs.enqueue("stt", recording_id, steps)
     except BaseException:
         async with pool.connection() as c:
             await c.execute("DELETE FROM stt_run WHERE id=%s", (run_id,))

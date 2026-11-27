@@ -8,7 +8,10 @@ from . import audio, recordings
 
 MAX_TITLE = 200
 DUR_TOLERANCE_MS = 250   # container durations of lossy sources are only approximate
-COLS = "id, title, started_at, duration_ms, size_bytes, (SELECT count(*)::int FROM stt_run WHERE stt_run.recording_id = recording.id) AS runs_count, deleted_at, series"
+COLS = ("id, title, started_at, duration_ms, size_bytes, (SELECT count(*)::int FROM stt_run WHERE stt_run.recording_id = recording.id) AS runs_count, deleted_at, series, "
+        "(SELECT jsonb_build_object('status', a.status, 'stt_run_id', a.stt_run_id) FROM analysis_run a "
+        "JOIN stt_run s ON s.id = a.stt_run_id WHERE s.recording_id = recording.id AND a.kind = 'brief' "
+        "ORDER BY a.created_at DESC, a.id LIMIT 1) AS brief")
 CONTENT_TYPES = {"flac": "audio/flac", "wav": "audio/wav", "mp3": "audio/mpeg", "ogg": "audio/ogg",
                  "m4a": "audio/mp4", "mp4": "audio/mp4"}
 

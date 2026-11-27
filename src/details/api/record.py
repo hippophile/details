@@ -5,6 +5,7 @@ from aiohttp import WSMsgType, web
 
 from ..live.session import LIVE
 from ..services import recordings, scripts, wavstream
+from ..services.pipeline import ON_NEW
 
 log = logging.getLogger("details.record")
 SESSIONS = web.AppKey("record_sessions", dict)
@@ -133,6 +134,8 @@ def add_record_routes(app, settings, pool_key):
                         await ws.send_json({"type": "empty"})
                     else:
                         await ws.send_json({"type": "saved", "recording": res})
+                        if ON_NEW in app:      # [pipeline] on_new: a take ended by Stop (not interrupted/recovered ones)
+                            await app[ON_NEW](res["id"])
                     sess = None
                     await ws.close()
                 else:

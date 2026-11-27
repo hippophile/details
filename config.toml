@@ -89,3 +89,10 @@ stall_s = 600                     # the worker stops its keepalive after this lo
 keepalive_s = 15                  # "alive" line interval from process start (covers a slow model load)
 progress_min_interval_s = 1.0     # at most one progress line per this long (0 = every callback)
 plugins = ""                      # extra engine modules for the worker (comma-separated; tests)
+
+[pipeline]                        # "Transcribe + Brief" in one click (DETAILS_PIPELINE_<KEY>); models are ids from models.toml
+stt_model = "whisper-large"       # speech model of the chain
+also = "en,de"                    # also-spoken languages of the transcript run (comma-separated, from [stt] extra_languages; empty = none)
+llm_model = "gemma-12b"           # AI model that writes the result after the transcript is done
+kinds = "brief"                   # what it writes (comma-separated)
+on_new = false                    # true = every saved take and imported file starts it by itself (uses the GPU for minutes)

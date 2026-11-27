@@ -21,9 +21,9 @@ a context without the job service; `app[JOBS]` holds it (`app.py:147`).
    the analysis. If `start_analysis` refuses (e.g. model not installed) the step fails with that message; the
    transcript stays done.
 3. **Automatic on new recordings** when `on_new = true`: after a recording is finalised (record page) or imported
-   (Library), the same start is called; a failure is logged and shown as the run's error, never fails the save.
+   (Library), the same start is called; a failure is logged (no run exists to carry an error), never fails the save.
 4. **Page.** Library rows and the Analyse New run card get "Transcribe + Brief" (uses `[pipeline]`; the button's
-   title says which models). The Runs list shows the analysis under its run as soon as it is queued.
+   title says which models, read from `GET /api/pipeline`). The Runs list shows the analysis under its run as soon as it is queued.
 5. **Status in Library:** a "Brief" column: none / queued / running / done (links to Analyse) / failed.
 
 ## Verification
