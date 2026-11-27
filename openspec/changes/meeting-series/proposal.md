@@ -33,3 +33,15 @@ series name, check the carry-over block in the browser.
 ## Caveats
 Series names are typed by hand: "Weekly" and "weekly sync" are different series (filter is case-insensitive only).
 Only the immediately previous meeting is carried, not a chain.
+
+## Corrections after the independent audit (2026-11-27)
+- **Migration tests:** `tests/test_migrate.py` (ignore lists at lines 16, 35, 47, 71) gain `"0010_*"`;
+  `tests/test_recording_migration.py` column check gains `series`. 0010 is free.
+- **PATCH:** `title` becomes optional; at least one of `title`/`series` is required; `{}` stays 422
+  (`tests/test_library_edit.py:29-34` keeps passing). `services/library.py` `COLS` gains `series`;
+  `tests/test_library_list.py:19` exact key set is updated.
+- **Carry-over rule (one rule):** walk earlier recordings of the series newest first (ties: `created_at`, then
+  `id`), skip those without a done brief, use the first that has one; none → `previous: null`.
+- **Links point at the right transcript:** carry-over items carry `stt_run_id`; the link is
+  `/analyse?rec=<id>&run=<stt_run_id>&t=<ms>`; `analyse.js` boot selects `run` when present (else `pickRun`) and
+  seeks to `t` once the audio metadata is loaded.

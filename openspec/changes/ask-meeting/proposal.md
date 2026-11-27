@@ -35,3 +35,10 @@ bound, answer validation, quotes located, migration whitelist tests, API, JS. Re
 ## Caveats
 Single recording only. Each question loads the model (seconds to a minute) unless it is already loaded. Answers can
 still be wrong even with found quotes.
+
+## Corrections after the independent audit (2026-11-27)
+- Migration is `0011_question.sql` (after `meeting-series`' 0010); `tests/test_migrate.py` ignore lists gain
+  `"0011_*"` and `test_recording_migration.py`'s table allow-list gains `question`.
+- `details.runner.steps_ask` is added to `STEP_MODULES`; it has its own `bind(pool, settings)` wired like the others.
+- The `ask` job carries `model_id` in its job params so the analyse unload guard sees a queued same-model job.
+- The answer JSON keeps `{answer, found, quotes:[{quote}]}` so `quotes.verify`/`quotes.locate` work on it unchanged.

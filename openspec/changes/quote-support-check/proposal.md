@@ -26,3 +26,22 @@ report all verdicts and time.
 
 ## Caveats
 The checker is the same kind of small local model: it can be wrong too. It reduces, not removes, the need to click ▶.
+
+## Corrections after the independent audit (2026-11-27)
+- `details.runner.steps_support` is added to `STEP_MODULES` (with `bind`).
+- **Only items with `verified: true`** are checked (a quote that was found), regardless of `at_ms`.
+- **Claim field per item:**
+
+| Kind | Items | Claim field |
+|---|---|---|
+| debrief | decisions, action_items, risks, open_questions | `text` |
+| notes | sections[].bullets | `text` |
+| checklist | items | `text` |
+| tags | tags | `name` |
+| brief | decisions, action_items, open_questions | `text` |
+| brief | chapters | `title` |
+| brief | disagreements[].positions | `stance` (prefixed with the disagreement `topic`) |
+
+- **Schemas:** `support` (`{verdict: enum supports|partly|no|unchecked, reason: string}`) is added to every item
+  definition above in the five schema files (all have `additionalProperties:false`) and to `CODE_FIELDS`.
+- `POST .../support` answers 409 while any analysis of the group is queued or running.

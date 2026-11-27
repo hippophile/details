@@ -35,3 +35,9 @@ for the button. Real (orchestrator): copy from `meeting-A`'s Brief and paste the
 ## Caveats
 Owners are mostly empty until speaker names exist (Hugging Face token). Text is the model's wording; check before
 sending.
+
+## Corrections after the independent audit (2026-11-27)
+- The route joins `output → analysis_run → stt_run → recording` for title, `recording.started_at`, run language and
+  `analysis_run.output_language`, and calls `language_name(run_language, text, output_language)`; the transcript
+  text is loaded only when the run language is NULL/auto.
+- The date is `recording.started_at` in the server's local time zone, formatted `dd/mm/yyyy`.

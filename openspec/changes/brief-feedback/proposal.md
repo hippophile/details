@@ -33,3 +33,14 @@ decision wrong on `meeting-A`'s Brief, reload, both kept; Download .md omits the
 
 ## Caveats
 Marks live in the stored output; re-running the analysis creates a new output without them.
+
+## Corrections after the independent audit (2026-11-27)
+- **Existing test flips:** `tests/test_llm_api.py:266` asserts a brief item PATCH returns 409; it now returns 200
+  (and 404 for a bad index). The 409 message at `api/analyses.py:274` becomes "only checklist and brief items can be
+  ticked".
+- **Clearing:** `{"feedback": null}` deletes the key (`content #- '{decisions,idx,feedback}'`), never stores JSON null.
+- **Schema file:** `feedback` is added to `decisions.items.properties` in `schemas/brief.v1.json` (enum right/wrong)
+  AND to `CODE_FIELDS`, so the model copy strips it and the stored copy accepts it.
+- **Semantics:** `idx` is the index in the stored `decisions` array (the page keeps it on each rendered decision).
+  A decision marked wrong is hidden in Markdown together with its "changed from" lines. `marked_wrong` counts every
+  decision marked wrong (final or replaced). `decisions_final` in compare excludes decisions marked wrong.
