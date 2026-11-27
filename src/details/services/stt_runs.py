@@ -41,7 +41,7 @@ def language_setting(settings):
 
 
 def run_label(n, model_label, status, wall_ms, rtf, setting=None):
-    tail = f"{fmt_wall(wall_ms)} · {rtf:.1f}×" if status == "done" and wall_ms and rtf else status
+    tail = f"took {fmt_wall(wall_ms)} · {rtf:.1f}× real time" if status == "done" and wall_ms and rtf else status
     return f"#{n} · {model_label} · {setting} · {tail}" if setting else f"#{n} · {model_label} · {tail}"
 
 

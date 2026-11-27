@@ -190,7 +190,7 @@ def _assemble(rows, registry, numbers=None):
     for n, g in enumerate(out, 1):
         n = numbers.get(uuid.UUID(g["group_id"]), n) if numbers else n
         g["n"] = n
-        tail = fmt_wall(g["wall_ms"]) if g["status"] == "done" and g["wall_ms"] else g["status"]
+        tail = f"took {fmt_wall(g['wall_ms'])}" if g["status"] == "done" and g["wall_ms"] else g["status"]
         g["label"] = f"Analysis #{n} · {g['model_label']} · {tail}"
     return out
 

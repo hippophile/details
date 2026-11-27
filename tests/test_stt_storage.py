@@ -154,7 +154,7 @@ def test_label_has_model_wall_and_rtf():
 
 def test_label_carries_the_requested_language_setting():
     lab = stt_runs.run_label(3, "Whisper large-v3 turbo", "done", 132000, 7.0, "Auto")
-    assert lab == "#3 · Whisper large-v3 turbo · Auto · 2:12 · 7.0×"
+    assert lab == "#3 · Whisper large-v3 turbo · Auto · took 2:12 · 7.0× real time"
     assert stt_runs.run_label(1, "M", "queued", None, None, "Ελληνικά + en + de") == "#1 · M · Ελληνικά + en + de · queued"
     assert stt_runs.language_setting({"language": "el", "also": ["en", "de"]}) == "Ελληνικά + en + de"
     assert stt_runs.language_setting({"language": "auto"}) == "Auto"

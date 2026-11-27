@@ -23,8 +23,8 @@ test("item meta lists owner, due, severity and quote not found", () => {
 
 test("footer and group label", () => {
   const g = { n: 2, model_label: "Gemma 4 E4B", wall_ms: 61000, tokens_in: 1200, tokens_out: 340 };
-  assert.equal(footer(g), "Analysis #2 · Gemma 4 E4B · 1:01 · 1200 in / 340 out tokens");
-  assert.equal(groupLabel(g), "Analysis #2 · Gemma 4 E4B · 1:01");
+  assert.equal(footer(g), "Analysis #2 · Gemma 4 E4B · took 1:01 · 1200 in / 340 out tokens");
+  assert.equal(groupLabel(g), "Analysis #2 · Gemma 4 E4B · took 1:01");
 });
 
 const VERSIONS = { checklist: [1, 2], tags: [1], notes: [1], debrief: [1] };

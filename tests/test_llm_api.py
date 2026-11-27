@@ -209,6 +209,7 @@ def test_numbers_are_per_recording_across_transcript_runs(db, db_url, mk_setting
         assert [x["label"].split(" · ")[0] for x in ls] == ["Analysis #1", "Analysis #2", "Analysis #1"]
         g2 = await (await c.get(f"/api/analyses/{ls[1]['group_id']}")).json()
         assert g2["n"] == 2 and g2["label"].startswith("Analysis #2")
+        assert g2["label"].startswith("Analysis #2 · Gemma 4 E4B · took ")
     api(db_url, mk_settings, body)
 
 

@@ -28,7 +28,7 @@
   }
   // job to retry for a kind: only a failed one (the job runner refuses the rest)
   function retryJob(kd, g) { return kd && kd.status === "failed" && g && g.job_id ? g.job_id : null; }
-  function groupLabel(g) { return `Analysis #${g.n} · ${g.model_label} · ${g.wall_ms ? fmtWall(g.wall_ms) : g.status}`; }
+  function groupLabel(g) { return `Analysis #${g.n} · ${g.model_label} · ${g.wall_ms ? "took " + fmtWall(g.wall_ms) : g.status}`; }
   function footer(g) {
     const tps = g.tok_per_s ? ` · ${g.tok_per_s} tok/s` : "";
     return `${groupLabel(g)} · ${g.tokens_in} in / ${g.tokens_out} out tokens${tps}`;
