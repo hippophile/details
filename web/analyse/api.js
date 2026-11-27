@@ -64,7 +64,21 @@
     return out;
   }
   function transcriptView(stored) { return stored === "lines" ? "lines" : "paragraphs"; }
-  const out = { fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView };
+  // ?rec=<id>&run=<stt run id>&t=<ms>: run and t are optional; t is a whole number of ms or null
+  function startParams(search) {
+    const p = new URLSearchParams(search), t = p.get("t");
+    return { rec: p.get("rec"), run: p.get("run"), t: t !== null && /^\d+$/.test(t) ? Number(t) : null };
+  }
+  // the run a link names when it is a done run of this recording, else the usual first pick
+  function runForStart(runs, runId) {
+    return (runId && runs.find((r) => r.id === runId && r.status === "done")) || pickRun(runs);
+  }
+  // seek (no autoplay) once the audio knows its length: now if it already does
+  function seekWhenReady(audio, ms) {
+    if (audio.readyState >= 1) audio.currentTime = ms / 1000;
+    else audio.addEventListener("loadedmetadata", () => { audio.currentTime = ms / 1000; }, { once: true });
+  }
+  const out = { startParams, runForStart, seekWhenReady, fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView };
   if (typeof module !== "undefined" && module.exports) module.exports = out;
   else window.AnalyseApi = out;
 })();

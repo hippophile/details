@@ -8,7 +8,7 @@ from . import audio, recordings
 
 MAX_TITLE = 200
 DUR_TOLERANCE_MS = 250   # container durations of lossy sources are only approximate
-COLS = "id, title, started_at, duration_ms, size_bytes, (SELECT count(*)::int FROM stt_run WHERE stt_run.recording_id = recording.id) AS runs_count, deleted_at"
+COLS = "id, title, started_at, duration_ms, size_bytes, (SELECT count(*)::int FROM stt_run WHERE stt_run.recording_id = recording.id) AS runs_count, deleted_at, series"
 CONTENT_TYPES = {"flac": "audio/flac", "wav": "audio/wav", "mp3": "audio/mpeg", "ogg": "audio/ogg",
                  "m4a": "audio/mp4", "mp4": "audio/mp4"}
 
@@ -36,12 +36,15 @@ def _like(q):
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-async def list_items(pool, q="", trash=False):
+async def list_items(pool, q="", trash=False, series=""):
     where = ["deleted_at IS NOT NULL" if trash else "deleted_at IS NULL"]
     args = []
     if q:
         where.append("title ILIKE %s ESCAPE '\\'")
         args.append(_like(q))
+    if series:
+        where.append("lower(series) = lower(%s)")
+        args.append(series)
     async with pool.connection() as c:
         cur = await c.execute(f"SELECT {COLS} FROM recording WHERE {' AND '.join(where)} "
                               "ORDER BY started_at DESC, created_at DESC", args)
@@ -76,8 +79,10 @@ async def _update(pool, rid, sql, args):
     return item(row) if row else None
 
 
-async def rename(pool, rid, title):
-    return await _update(pool, rid, "UPDATE recording SET title=%s WHERE id=%s", (title,))
+async def edit(pool, rid, **fields):
+    """fields: any of title, series (already cleaned; series None clears)."""
+    sets = ", ".join(f"{k}=%s" for k in fields)
+    return await _update(pool, rid, f"UPDATE recording SET {sets} WHERE id=%s", tuple(fields.values()))
 
 
 async def trash(pool, rid):

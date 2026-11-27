@@ -77,3 +77,21 @@ def test_brief_is_the_first_chip_tab_prompts_entry_and_compare_tab(mk_settings):
         assert needle in outputs, needle
     for js in (outputs, compare):
         assert "innerHTML" not in js
+
+
+def test_carry_over_block_is_wired_into_the_brief_panel(mk_settings):
+    outputs, analyse = fetch(mk_settings, "/analyse/outputs.js", "/analyse/analyse.js")
+    for needle in ("/carry-over", "carryView", "From last meeting"):
+        assert needle in outputs, needle
+    assert "startParams" in analyse and "seekWhenReady" in analyse
+    assert "innerHTML" not in outputs + analyse
+
+
+def test_series_js_helpers_pass_under_node():
+    node = shutil.which("node")
+    if not node:
+        sys.__stderr__.write("\nSKIP: node not found (series JS helper tests not run)\n")
+        pytest.skip("node not found")
+    r = subprocess.run([node, "--test", str(REPO_ROOT / "tests" / "js" / "series.test.mjs")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-500:]

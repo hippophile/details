@@ -1,8 +1,8 @@
-// Library page: list/search, play, rename, trash/restore, import. All text is set via textContent.
+// Library page: list/search, play, edit title and series, trash/restore, import. All text is set via textContent.
 (function () {
   const $ = (id) => document.getElementById(id);
   const rows = $("rows"), statusEl = $("status"), q = $("q"), dlg = $("confirmDlg");
-  let trashView = false, timer = null, seq = 0;
+  let trashView = false, timer = null, seq = 0, seriesFilter = "", lastList = [];
 
   function say(msg, bad) { statusEl.textContent = msg || ""; statusEl.className = bad ? "err" : ""; }
   function fmtDur(ms) {
@@ -47,24 +47,34 @@
     });
   }
 
-  function startRename(r, td) {
+  function startRename(r, td, names) {
     const inp = el("input", { type: "text", className: "rename", value: r.title, maxLength: 200 });
     inp.setAttribute("aria-label", "Recording title");
+    const ser = el("input", { type: "text", className: "rename", value: r.series || "", maxLength: 80, placeholder: "Series (optional)" });
+    ser.setAttribute("aria-label", "Series");
+    ser.setAttribute("list", "seriesNames");
+    const dl = el("datalist", { id: "seriesNames" });
+    for (const n of names) dl.appendChild(el("option", { value: n }));
+    const box = el("div");
+    box.append(inp, ser, dl);
     let finished = false;
     const finish = async (save) => {
       if (finished) return;
       finished = true;
-      if (save && inp.value.trim() && inp.value.trim() !== r.title) {
+      const body = {};
+      if (save && inp.value.trim() && inp.value.trim() !== r.title) body.title = inp.value;
+      if (save && ser.value.trim() !== (r.series || "")) body.series = ser.value;
+      if (Object.keys(body).length) {
         try { await api(`/api/recordings/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ title: inp.value }) }); say("Renamed."); }
-        catch (e) { say("Rename failed: " + e.message, true); }
+                                                     body: JSON.stringify(body) }); say("Saved."); }
+        catch (e) { say("Save failed: " + e.message, true); }
       }
       load();
     };
-    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); });
-    inp.addEventListener("blur", () => finish(true));
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); });
+    box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) finish(true); });
     td.textContent = "";
-    td.appendChild(inp);
+    td.appendChild(box);
     inp.focus();
     inp.select();
   }
@@ -79,7 +89,11 @@
   }
 
   function render(list) {
+    lastList = list;
     rows.textContent = "";
+    const chip = $("seriesChip");
+    chip.hidden = !seriesFilter;
+    $("seriesChipName").textContent = seriesFilter;
     $("empty").hidden = list.length > 0;
     $("tbl").hidden = list.length === 0;
     if (!list.length) {
@@ -95,6 +109,12 @@
     for (const r of list) {
       const tr = el("tr");
       const t = cell(tr, r.title, "title");
+      const sc = cell(tr, "", "series", "Series");
+      if (r.series) {
+        const f = el("button", { type: "button", className: "btn sm ghost", title: "Show only this series" }, r.series);
+        f.onclick = () => { seriesFilter = r.series; load(); };
+        sc.appendChild(f);
+      }
       cell(tr, new Date(r.started_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), "when", "Date");
       cell(tr, fmtDur(r.duration_ms), "num", "Length");
       cell(tr, fmtSize(r.size_bytes), "num", "Size");
@@ -111,8 +131,8 @@
         const play = el("button", { type: "button", className: "btn sm" }, "Play");
         play.onclick = () => addPlayer(r, t, play);
         const ana = el("a", { className: "btn sm ghost", href: `/analyse?rec=${encodeURIComponent(r.id)}` }, "Analyse");
-        const ren = el("button", { type: "button", className: "btn sm ghost" }, "Rename");
-        ren.onclick = () => startRename(r, t);
+        const ren = el("button", { type: "button", className: "btn sm ghost" }, "Edit");
+        ren.onclick = () => startRename(r, t, [...new Set(lastList.map((x) => x.series).filter(Boolean))].sort());
         const del = el("button", { type: "button", className: "btn sm ghost" }, "Delete");
         del.onclick = async () => {
           if (!await confirmTrash(r.title)) return;
@@ -131,12 +151,14 @@
     const p = new URLSearchParams();
     if (q.value.trim()) p.set("q", q.value.trim());
     if (trashView) p.set("trash", "1");
+    if (seriesFilter) p.set("series", seriesFilter);
     try {
       const list = await api("/api/recordings?" + p);
       if (my === seq) render(list);
     } catch (e) { say("Could not load the library: " + e.message, true); }
   }
 
+  $("seriesClear").onclick = () => { seriesFilter = ""; load(); };
   q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 200); });
   $("trashToggle").onclick = () => {
     trashView = !trashView;

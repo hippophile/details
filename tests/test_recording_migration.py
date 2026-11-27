@@ -11,7 +11,7 @@ def test_tables_and_columns(db):
     assert {"id", "slug", "name", "body_md", "sha256", "sort_order", "created_at"} <= cols(db, "script")
     assert {"id", "title", "started_at", "duration_ms", "audio_path", "audio_sha256", "container", "codec",
             "sample_rate", "channels", "channel_map", "source", "script_id", "notes", "size_bytes",
-            "deleted_at", "created_at"} <= cols(db, "recording")
+            "deleted_at", "created_at", "series"} <= cols(db, "recording")
     v = [r[0] for r in db.execute("SELECT version FROM schema_migration ORDER BY version")]
     assert 2 in v
 

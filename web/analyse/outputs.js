@@ -80,7 +80,22 @@
     if ((c.script_warnings || []).length) notes.push("Some text is in an unexpected alphabet.");
     return { title: "BRIEF · " + c.kind_of_recording, notes, summary: c.summary, sections };
   }
-  const exported = { canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
+  // ---- Carry-over: open items of the previous meeting in the series (GET /api/recordings/{id}/carry-over) ---
+  function carryHref(recId, it) {
+    return typeof it.at_ms === "number" ? `/analyse?rec=${encodeURIComponent(recId)}&run=${encodeURIComponent(it.stt_run_id)}&t=${it.at_ms}` : null;
+  }
+  function localDate(iso) {
+    const d = new Date(iso), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  // -> null without a previous meeting; else { heading, empty, todos: [{text, meta, outputId, idx, href}], questions: [{text, href}] }
+  function carryView(prev) {
+    if (!prev) return null;
+    const todos = (prev.todos || []).map((t) => ({ text: t.text, meta: itemMeta(t), outputId: t.output_id, idx: t.idx, href: carryHref(prev.recording_id, t) }));
+    const questions = (prev.questions || []).map((q) => ({ text: "? " + q.text, href: carryHref(prev.recording_id, q) }));
+    return { heading: `From last meeting — ${prev.title}, ${localDate(prev.started_at)}`, empty: !todos.length && !questions.length, todos, questions };
+  }
+  const exported = { carryView, carryHref, canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
   if (typeof module !== "undefined" && module.exports) { module.exports = exported; return; }
 
   // ---- page ---------------------------------------------------------------------------------------------
@@ -308,10 +323,43 @@
     panel.appendChild(el("h3", null, v.title));
     for (const n of v.notes) panel.appendChild(el("div", { className: "bad-note" }, n));
     panel.appendChild(el("p", { className: "summary" }, v.summary));
+    const host = el("div");
+    panel.appendChild(host);
+    showCarry(host);
     for (const s of v.sections) {
       panel.appendChild(el("h3", null, s.heading));
       if (!s.items.length) { panel.appendChild(el("div", { className: "meta" }, s.empty)); continue; }
       panel.appendChild(briefList(s.items, s.key === "chapters" ? "chapters" : null, outputId));
+    }
+  }
+  // The previous meeting's open to-dos and questions, above the sections. A failed load just leaves the block out.
+  async function showCarry(host) {
+    let v;
+    try { v = carryView((await api(`/api/recordings/${encodeURIComponent(rec)}/carry-over`)).previous); } catch (e) { return; }
+    if (!v || v.empty) return;
+    host.appendChild(el("h3", null, v.heading));
+    const jump = (x, ul) => {
+      if (!x.href) return;
+      const a = el("a", { href: x.href, className: "quote quote-play", title: "Open the previous recording at this moment" }, "▶");
+      ul.lastChild.appendChild(a);
+    };
+    if (v.todos.length) {
+      const ul = el("ul");
+      for (const x of v.todos) {
+        const li = el("li", { className: "item ck" }), box = tickBox(x.outputId, x.idx, false, () => li.remove());
+        const lab = el("label", null, x.text);
+        lab.htmlFor = box.id;
+        li.append(box, lab);
+        if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
+        ul.appendChild(li);
+        jump(x, ul);
+      }
+      host.appendChild(ul);
+    }
+    if (v.questions.length) {
+      const ul = el("ul");
+      for (const x of v.questions) { ul.appendChild(el("li", { className: "item" }, x.text)); jump(x, ul); }
+      host.appendChild(ul);
     }
   }
   function briefList(items, cls, outputId) {
@@ -366,13 +414,14 @@
     show();
     return wrap;
   }
-  function tickBox(outputId, i, done) {
+  function tickBox(outputId, i, done, saved) {
     const box = el("input", { type: "checkbox", id: `ck-${outputId}-${i}`, checked: !!done });
     box.onchange = async () => {
       const want = box.checked;
       try {
         await api(`/api/outputs/${outputId}/items/${i}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: want }) });
         msg("");
+        if (saved) saved();
       } catch (e) { box.checked = !want; msg("Could not save the tick: " + e.message, true); }
     };
     return box;

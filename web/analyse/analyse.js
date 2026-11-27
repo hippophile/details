@@ -1,8 +1,8 @@
 // Analyse page: recording header + player, New run, progress (SSE with polling fallback), runs list, transcript.
 (function () {
-  const { fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView } = window.AnalyseApi;
+  const { fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView, startParams, runForStart, seekWhenReady } = window.AnalyseApi;
   const $ = (id) => document.getElementById(id);
-  const rec = new URLSearchParams(location.search).get("rec");
+  const { rec, run: wantRun, t: wantT } = startParams(location.search);
   const player = $("player"), modelSel = $("model"), startBtn = $("start"), reason = $("reason");
   let models = [], runs = [], selected = null, segEls = [], watching = null, tick = null;
   const ICON = { done: "✓", failed: "✕", cancelled: "■", queued: "…", running: "…" };
@@ -284,11 +284,12 @@
       $("recTitle").textContent = r.title;
       $("recMeta").textContent = `${new Date(r.started_at).toLocaleString()} · ${fmtClock(r.duration_ms)}`;
       player.src = `/api/recordings/${encodeURIComponent(rec)}/audio`;
+      if (wantT !== null) seekWhenReady(player, wantT);
     } catch (e) { $("recTitle").textContent = "Recording not found"; $("newRun").hidden = true; say(e.message, true); return; }
     try { await loadAlso(); } catch (e) { /* the run can still start without extra languages */ }
     try { await loadModels(); } catch (e) { reason.textContent = "Could not load models: " + e.message; startBtn.disabled = true; }
     try { await loadRuns(); } catch (e) { say("Could not load runs: " + e.message, true); }
-    const done = pickRun(runs);
+    const done = runForStart(runs, wantRun);
     if (!done) $("transcriptCard").before($("newRun"), $("aiSlot"));     // nothing to review yet: starting a run comes first
     if (done && !watching) select(done);
   }
