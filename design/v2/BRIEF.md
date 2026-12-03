@@ -19,7 +19,7 @@
 - The user is a non-native English speaker. Use short sentences, tables over prose, and put the recommendation first.
 
 ## What exists today (read before designing)
-- Repo: `/Users/golem/code/play/details`. Read `README.md`, `live/server.py`, `live/index.html`, `eval/score.py`.
+- Repo: `/Users/golem/code/home/details`. Read `README.md`, `live/server.py`, `live/index.html`, `eval/score.py`.
   - v1 live page: the browser captures 16 kHz PCM → WebSocket → mlx-whisper. Live partials, commit on pause, a full pass on Stop, saves a WAV to `sessions/`.
 - Research on Greek STT: `research/greek-stt-candidates.md` and `research/notes/*.md`, including `greek_specific_deeper.md` (Parakeet-Greek, the OpenCouncil LoRA, a turbo Greek fine-tune).
 - **LM Studio** runs an OpenAI-compatible server on `http://localhost:1234` (`/v1/chat/completions`; `/api/v0/...` returns tok/s stats). `"reasoning_effort":"none"` turns thinking off. On disk:
@@ -38,7 +38,7 @@
 - **Memory budget:** Whisper large uses about 3.5 GB (estimate), Gemma QAT about 14 GB, macOS + apps about 8 GB. The steps may need to run **one after another**, not all at once.
 
 ## Your output
-- **Where:** write **one design doc** at `/Users/golem/code/play/details/design/v2/<your-role>.md`.
+- **Where:** write **one design doc** at `/Users/golem/code/home/details/design/v2/<your-role>.md`.
 - **Structure:**
   1. TLDR (3–5 lines, recommendation first)
   2. Decisions, each with its reason
