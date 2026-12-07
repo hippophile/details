@@ -5,6 +5,6 @@
 ## 2. Implement (green)
 - [x] 2.1 settings/config. 2.2 service + route. 2.3 step + app wiring. 2.4 hooks. 2.5 pages. 2.6 `make test` once.
 ## 3. Prove (orchestrator)
-- [ ] 3.1 Real one-click run in the app.
+- [x] 3.1 Real one-click run in the app.
 ## 4. Close (orchestrator)
-- [ ] 4.1 validate, archive, commit.
+- [x] 4.1 validate, archive, commit.
