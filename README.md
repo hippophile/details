@@ -24,9 +24,9 @@ We went with **detAIls**, because the devil is in them, and now so is the AI.
 | **Brief** | Decisions, disagreements, to-dos, open questions, chapters. Quotes are checked against the transcript and click through to the audio. |
 | **Follow up** | Tick to-dos, mark a decision wrong, copy a follow-up email, carry open items to the next meeting in a series. |
 | **Compare** | Run different speech and language models on the same recording, and version the prompts. |
-| **One click** | "Transcribe + Brief" chains both jobs. |
+| **One click** | "Transcribe + Brief" chains the jobs. Give the number of people and the brief gets speaker labels. |
 
-Speaker labels ("who talked", pyannote) are implemented and tested with fakes, but **not yet proven on real audio**.
+Speaker labels ("who talked", pyannote) run on real recordings, but **their accuracy is not measured yet**. Automatic counting has under-counted, so give the number of people.
 
 ## How it works
 
@@ -46,7 +46,7 @@ Engineering points worth a look:
 - **Does not trust the model:** replies must match a JSON schema, quotes are looked up in the transcript, and unsupported names are dropped in code.
 - **Long meetings:** transcripts are processed in chunks and then merged.
 - **Crash-safe jobs:** model work runs in child processes with heartbeats and cancel.
-- **Tests:** 960 passing, 14 GPU tests excluded from the default run (measured December 2026).
+- **Tests:** 967 passing, 14 GPU tests excluded from the default run (measured December 2026).
 - **Spec-first:** each change starts as an [OpenSpec](openspec/) proposal, then failing tests, then code. AI coding agents (Claude Code) did much of the implementation.
 
 ## Quick start (Apple Silicon Mac)
@@ -67,7 +67,7 @@ The Analyse page has a "Who talked" card (pyannote community-1, run offline afte
 1. Create a free Hugging Face account and a **read** token at huggingface.co/settings/tokens.
 2. Accept the terms on the model page: https://huggingface.co/pyannote/speaker-diarization-community-1
 3. Put `HF_TOKEN=...` in `.env` (git-ignored). Never paste or screenshot the token.
-4. `make setup-diar` (installs pyannote.audio; heavy) and `make diar-model` (downloads the model; size not measured yet).
+4. `make setup-diar` (installs pyannote.audio; heavy) and `make diar-model` (downloads the model, 64 MB).
 
 After that the token is not needed any more: the model runs offline from the cache. Until then the card shows what is missing. Speaker labels are a guess (about 17-20% diarization error on meeting corpora, from the model card; not measured on your audio).
 
@@ -89,7 +89,7 @@ One real take of the 1.5-min "AI plan" script, read by one person in three voice
 ## Next
 - Ask a question about a meeting and get the answer with timestamps.
 - Check that each quote really supports the point it is attached to.
-- Prove speaker labels on a real two-person recording.
+- Measure speaker-label accuracy against hand notes.
 
 ## Research
 `research/greek-stt-candidates.md` compares the Greek speech-to-text options (Whisper, Canary, Parakeet, Parakeet-Greek, cloud APIs) with sources. The raw notes are in `research/notes/`.
