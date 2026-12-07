@@ -18,7 +18,7 @@
     const r = await fetch(path, opts);
     let j = null;
     try { j = await r.json(); } catch (e) { /* non-JSON body */ }
-    if (!r.ok) throw new Error((j && j.error) || `${r.status} ${r.statusText}`);
+    if (!r.ok) throw new Error(((j && j.error) || `${r.status} ${r.statusText}`) + (j && j.hint ? ` (${j.hint})` : ""));
     return j;
   }
   function el(tag, props, text) {
@@ -39,6 +39,12 @@
     const b = { model_id: modelId, language, vocab_hint: hint };
     if (language !== "auto" && also && also.length) b.also = also;
     return b;
+  }
+  // POST body of "Transcribe + Brief": `people` only when the box is filled (the server checks it is a whole number 1-10)
+  function pipelineBody(people, badInput) {
+    if (badInput) throw new Error("People must be a whole number from 1 to 10");
+    const v = String(people == null ? "" : people).trim();
+    return v === "" ? {} : { people: Number(v) };
   }
   // run numbers are positions, so deleting a run renumbers the rest: always show the reloaded copy
   function freshRun(runs, selected) {
@@ -78,7 +84,7 @@
     if (audio.readyState >= 1) audio.currentTime = ms / 1000;
     else audio.addEventListener("loadedmetadata", () => { audio.currentTime = ms / 1000; }, { once: true });
   }
-  const out = { startParams, runForStart, seekWhenReady, fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView };
+  const out = { startParams, runForStart, seekWhenReady, fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, pipelineBody, freshRun, transcriptText, paragraphs, transcriptView };
   if (typeof module !== "undefined" && module.exports) module.exports = out;
   else window.AnalyseApi = out;
 })();

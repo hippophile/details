@@ -66,6 +66,27 @@ test("startBody sends also only for a non-auto language and only when something 
   assert.deepEqual(startBody("m", "auto", false, ["en"]), { model_id: "m", language: "auto", vocab_hint: false });
 });
 
+test("pipelineBody sends people only when the box is filled; the server checks the number", () => {
+  const { pipelineBody } = createRequire(import.meta.url)("../../web/analyse/api.js");
+  assert.deepEqual(pipelineBody(""), {});
+  assert.deepEqual(pipelineBody("   "), {});
+  assert.deepEqual(pipelineBody("2"), { people: 2 });
+  assert.deepEqual(pipelineBody(" 3 "), { people: 3 });
+  assert.deepEqual(pipelineBody("1.5"), { people: 1.5 });
+});
+
+test("pipelineBody refuses text the browser could not read as a number, instead of silently dropping speakers", () => {
+  const { pipelineBody } = createRequire(import.meta.url)("../../web/analyse/api.js");
+  assert.throws(() => pipelineBody("", true), /whole number from 1 to 10/);
+});
+
+test("api puts the server's hint after the error", async () => {
+  const { api } = createRequire(import.meta.url)("../../web/analyse/api.js");
+  const before = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: "not installed", hint: "run make setup-diar" }) });
+  try { await assert.rejects(api("/x"), { message: "not installed (run make setup-diar)" }); } finally { globalThis.fetch = before; }
+});
+
 test("freshRun swaps the selected run for its reloaded copy, so a renumbered label is not stale", () => {
   const { freshRun } = createRequire(import.meta.url)("../../web/analyse/api.js");
   const old = { id: "b", label: "#2 · Whisper large-v3" };

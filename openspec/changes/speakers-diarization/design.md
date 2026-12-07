@@ -51,6 +51,16 @@ Install (task 9.1): `uv pip install --dry-run -r requirements-diar.txt` added 57
 
 If the real API differs from the table, only `engines/pyannote_diar.py` changes; the worker, step, API and tests use the engine interface `load(device)`, `diarize(audio_path, min_speakers, max_speakers, progress)`.
 
+## Measured 2026-12-07 (tasks 9.2, 12.2; M1 Pro, 10 min clip, auto speaker count)
+| device | wall | peak memory footprint | turns |
+|---|---|---|---|
+| cpu | 518.7 s | 5.0 GB | 141 |
+| mps | 47.7 s | 6.1 GB | 141 |
+
+Frame agreement 100% (10 ms frames), so the default is now `mps`. Download: 10 files, 64 MB, weights are `pytorch_model.bin`.
+**Quality warning:** the auto count found 1 speaker on a clip of a two-person recording; forcing 2 split it 272 s / 174 s.
+A 10 min clip of a meeting gave 427 s / 18 s. Not yet checked by ear.
+
 ## Quote check with labels (decision 16)
 Labelled lines are passed as the existing `segments`; `generate_kind` verifies quotes against the same text. A quote inside one line verifies as before. A quote that crosses a line break now also contains the next line's label and shows "unverified" (kept, never dropped). The inserted instruction sentence tells the model not to put names in quotes. Verifying against a label-free copy would need a new parameter in `generate_kind`; not worth the blast radius for a cosmetic case.
 

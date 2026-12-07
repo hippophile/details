@@ -23,7 +23,7 @@ def test_defaults_without_a_section(tmp_path):
 
 def test_shipped_config_has_the_section_with_the_defaults():
     d = load_settings(env={}, dotenv_path=None).diarization
-    assert d.device == "cpu" and d.merge_gap_ms == 1500 and d.model == "community-1"
+    assert d.device == "mps" and d.merge_gap_ms == 1500 and d.model == "community-1"
 
 
 def test_env_overrides_and_token_aliases(tmp_path):

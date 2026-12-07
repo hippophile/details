@@ -1,11 +1,13 @@
-"""One-click Transcribe + Brief: start a transcription run whose job ends with `then_analyse` (runner/steps_pipeline.py).
+"""One-click Transcribe + Brief: start a transcription run whose job ends with `then_analyse` (runner/steps_pipeline.py),
+or with `then_diarize` when `people` >= 2 (pipeline-speakers: a speaker run whose job ends with `then_analyse`).
 `auto_start` is the `[pipeline] on_new` path for saved takes and imported files: it never raises."""
 import logging
 
 from aiohttp import web
 
 from ..llm.schemas import KINDS
-from . import stt_runs
+from . import diarization, stt_runs
+from .models import diar_status
 from .stt_runs import StartError
 
 log = logging.getLogger("details.pipeline")
@@ -36,8 +38,11 @@ def describe(settings, registry):
             "title": f"Transcribe with {stt.label}, then write {', '.join(p.kinds_list())} with {llm.label}"}
 
 
-async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None, also=None, llm_model=None, kinds=None):
-    """-> (stt_run_id, job_id). Missing arguments come from [pipeline]. StartError: 422 bad choice, 404 recording, 409 model."""
+async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None, also=None, llm_model=None, kinds=None,
+                people=None):
+    """-> (stt_run_id, job_id). Missing arguments come from [pipeline]. StartError: 422 bad choice, 404 recording, 409 model.
+    people (pipeline-speakers): None or 1 = no speaker run; 2-10 = a speaker run with exactly that many speakers between
+    the transcript and the analysis (diarization.StartError 409 with a hint when the speaker model is unavailable)."""
     p = settings.pipeline
     stt_model = p.stt_model if stt_model is None else stt_model
     also = p.also_list() if also is None else also
@@ -49,8 +54,17 @@ async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None,
                          else f"unknown llm_model '{llm_model}'")
     if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k in KINDS for k in kinds):
         raise StartError(422, f"kinds must be a non-empty list of: {', '.join(KINDS)}")
+    if people is not None and (type(people) is not int or not 1 <= people <= diarization.HINT_MAX):
+        raise StartError(422, f"people must be a whole number from 1 to {diarization.HINT_MAX}")
+    then = {"llm_model": llm_model, "kinds": list(dict.fromkeys(kinds))}
+    if people is None or people == 1:
+        return await stt_runs.start_run(pool, jobs, registry, settings, recording_id, stt_model, language="el",
+                                        also=also, then=then)
+    ok, reason, hint = diar_status(registry.diar[settings.diarization.model], settings)
+    if not ok:
+        raise diarization.StartError(409, reason, hint)
     return await stt_runs.start_run(pool, jobs, registry, settings, recording_id, stt_model, language="el",
-                                    also=also, then={"llm_model": llm_model, "kinds": list(dict.fromkeys(kinds))})
+                                    also=also, then={**then, "people": people}, then_step="then_diarize")
 
 
 async def auto_start(pool, jobs, registry, settings, recording_id):

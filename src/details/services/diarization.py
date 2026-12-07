@@ -229,9 +229,11 @@ async def get_turns(pool, run_id):
                                       "WHERE diarization_run_id=%s ORDER BY idx", (rid,))).fetchall()
 
 
-async def start_run(pool, jobs, registry, settings, recording_id, model_id=None, min_speakers=None, max_speakers=None):
+async def start_run(pool, jobs, registry, settings, recording_id, model_id=None, min_speakers=None, max_speakers=None,
+                    then=None):
     """Validate, insert a queued run, enqueue its `diarize` job -> (diarization_run_id, job_id). StartError carries the
-    HTTP status: 422 bad model/hints, 404 unknown or trashed recording, 409 model unavailable (with a hint)."""
+    HTTP status: 422 bad model/hints, 404 unknown or trashed recording, 409 model unavailable (with a hint).
+    then (pipeline-speakers): params of a `then_analyse` step appended after `diarize` (diarization_run_id is added)."""
     model_id = settings.diarization.model if model_id is None else model_id
     entry = registry.diar.get(model_id) if isinstance(model_id, str) else None
     if entry is None:
@@ -257,8 +259,11 @@ async def start_run(pool, jobs, registry, settings, recording_id, model_id=None,
                                      "VALUES (%s,%s,%s,%s) RETURNING id",
                                      (rid, entry.engine, model_id, Jsonb(run_settings)))).fetchone()
         run_id = str(row["id"])
+    steps = [{"name": "diarize", "params": {"diarization_run_id": run_id}}]
+    if then is not None:
+        steps.append({"name": "then_analyse", "params": {"diarization_run_id": run_id, **then}})
     try:
-        job_id = await jobs.enqueue("diarize", rid, [{"name": "diarize", "params": {"diarization_run_id": run_id}}])
+        job_id = await jobs.enqueue("diarize", rid, steps)
     except BaseException:
         async with pool.connection() as c:
             await c.execute("DELETE FROM diarization_run WHERE id=%s", (run_id,))

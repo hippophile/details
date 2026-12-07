@@ -1,6 +1,6 @@
 // Analyse page: recording header + player, New run, progress (SSE with polling fallback), runs list, transcript.
 (function () {
-  const { fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, freshRun, transcriptText, paragraphs, transcriptView, startParams, runForStart, seekWhenReady } = window.AnalyseApi;
+  const { fmtClock, fmtWall, seekTo, isActivateKey, api, el, pickRun, startBody, pipelineBody, freshRun, transcriptText, paragraphs, transcriptView, startParams, runForStart, seekWhenReady } = window.AnalyseApi;
   const $ = (id) => document.getElementById(id);
   const { rec, run: wantRun, t: wantT } = startParams(location.search);
   const player = $("player"), modelSel = $("model"), startBtn = $("start"), reason = $("reason");
@@ -76,7 +76,8 @@
   $("oneClick").onclick = async () => {
     $("oneClick").disabled = true;
     try {
-      const r = await api(`/api/recordings/${rec}/pipeline`, { method: "POST" });
+      const r = await api(`/api/recordings/${rec}/pipeline`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pipelineBody($("people").value, $("people").validity.badInput)) });
       say("");
       await loadRuns();
       watch(r.job_id);

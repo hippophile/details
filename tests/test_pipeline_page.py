@@ -35,3 +35,14 @@ def test_analyse_page_has_one_click_button(mk_settings):
     _, js = get(mk_settings, "/analyse/analyse.js")
     for needle in ("oneClick", "/api/pipeline", "/pipeline"):
         assert needle in js, needle
+
+
+def test_analyse_page_has_the_people_box_next_to_one_click(mk_settings):
+    _, html = get(mk_settings, "/analyse")
+    assert 'id="people"' in html and "People (optional)" in html and "Leave blank to skip speaker labels." in html
+    assert 'min="1"' in html.split('id="people"')[1].split(">")[0] and 'max="10"' in html.split('id="people"')[1].split(">")[0]
+    assert html.index('id="people"') < html.index('id="oneClick"') < html.index('id="reason"')
+    _, js = get(mk_settings, "/analyse/analyse.js")
+    assert "pipelineBody" in js and '$("people")' in js
+    _, lib = get(mk_settings, "/library/library.js")
+    assert "people" not in lib                       # the Library button is unchanged
