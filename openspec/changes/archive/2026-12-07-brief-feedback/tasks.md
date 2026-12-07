@@ -8,6 +8,6 @@
 ## 2. Implement (green)
 - [x] 2.1 API + schema. 2.2 Markdown + compare. 2.3 Page. 2.4 `make test` once.
 ## 3. Prove (orchestrator)
-- [ ] 3.1 Browser check as in Verification.
+- [x] 3.1 Browser check as in Verification.
 ## 4. Close (orchestrator)
-- [ ] 4.1 validate, archive, commit.
+- [x] 4.1 validate, archive, commit.

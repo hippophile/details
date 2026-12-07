@@ -373,3 +373,47 @@ The system SHALL fold the link call into the brief's stored attempt, keep its pr
 - **GIVEN** a valid extracted brief
 - **WHEN** the link call fails with an LM Studio error twice
 - **THEN** the brief is stored valid with `links: "failed"` and the Brief tab shows it
+
+### Requirement: Brief to-dos can be ticked
+
+The system SHALL accept `PATCH /api/outputs/{id}/items/{idx} {"done": bool}` for `brief` outputs, updating `action_items[idx].done`, and SHALL keep answering 409 for kinds other than checklist and brief.
+
+#### Scenario: Tick a to-do
+
+- **GIVEN** a stored brief with two to-dos
+- **WHEN** the client PATCHes item 1 with `{"done": true}`
+- **THEN** the response is 200 and a reload shows to-do 1 ticked
+
+### Requirement: Decisions can be marked right or wrong
+
+The system SHALL accept `PATCH /api/outputs/{id}/decisions/{idx}` with `feedback` `right`, `wrong` or null on brief outputs, store it on the decision, show a wrong decision struck through on the page, and leave it out of the Markdown "Decided" section with a count line.
+
+#### Scenario: Mark wrong
+
+- **GIVEN** a brief with decisions d1 and d2
+- **WHEN** the client marks d2 `wrong`
+- **THEN** d2 is stored with `feedback: "wrong"`
+- **AND** the Markdown lists only d1 under Decided and says one decision marked wrong is not shown
+
+#### Scenario: Bad value
+
+- **GIVEN** a brief
+- **WHEN** the client sends `{"feedback": "maybe"}`
+- **THEN** the response is 422
+
+### Requirement: Follow-up email from the Brief
+
+The system SHALL serve `GET /api/outputs/{id}/email` for brief outputs as plain text built only from the stored brief, listing the summary, final decisions not marked wrong, to-dos not done with owner and due date, and open questions, with headings in the write-up's language, and SHALL never send email.
+
+#### Scenario: Greek brief
+
+- **GIVEN** a Greek brief with one final decision, one replaced decision and one open to-do without owner
+- **WHEN** the email is requested
+- **THEN** the text has the heading "Αποφασίστηκε" with only the final decision
+- **AND** the to-do line ends with "χωρίς υπεύθυνο"
+
+#### Scenario: Not a brief
+
+- **GIVEN** a notes output
+- **WHEN** its email is requested
+- **THEN** the response is 409

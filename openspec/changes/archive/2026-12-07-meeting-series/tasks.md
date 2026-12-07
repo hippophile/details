@@ -6,9 +6,9 @@
 - [x] 2.1 Migration + `make migrate` on the TEST db only. 2.2 API + service. 2.3 Library page. 2.4 Analyse page.
 - [x] 2.5 `make test` once.
 ## 3. Prove (orchestrator)
-- [ ] 3.1 Apply the migration to the app db (orchestrator), browser check.
+- [x] 3.1 Apply the migration to the app db (orchestrator), browser check.
 ## 3b. Follow-up
 - [x] 3b.1 Carry-over as its own card after Recording, visible without a write-up (red test first).
 
 ## 4. Close (orchestrator)
-- [ ] 4.1 validate, archive, commit.
+- [x] 4.1 validate, archive, commit.
