@@ -2,7 +2,7 @@
 
 > *"Before we begin — let me get the detAIls."*
 
-A local AI listener for meetings. It writes down live Greek + English speech on a Mac, and nothing leaves the machine.
+**A local-first meeting assistant for Greek + English.** Record, transcribe and get a brief of what was decided, with every line linked to the moment it was said. Speech and language models run on the Mac, so the audio never leaves the machine.
 
 ![detAIls recording a meeting: live waveform, live transcript, rolling notes and action items](docs/screenshot-record.png)
 
@@ -15,25 +15,52 @@ We went with **detAIls**, because the devil is in them, and now so is the AI.
 
 ---
 
-## What it does (v1)
+## What it does
 
+| | |
+|---|---|
+| **Record** | Live transcript and rolling notes while you talk. Audio is saved as you go. |
+| **Transcribe** | Whisper (MLX, Mac GPU), large-v3 or turbo. Cleans up known Whisper junk and repeat loops. |
+| **Brief** | Decisions, disagreements, to-dos, open questions, chapters. Quotes are checked against the transcript and click through to the audio. |
+| **Follow up** | Tick to-dos, mark a decision wrong, copy a follow-up email, carry open items to the next meeting in a series. |
+| **Compare** | Run different speech and language models on the same recording, and version the prompts. |
+| **One click** | "Transcribe + Brief" chains both jobs. |
+
+Speaker labels ("who talked", pyannote) are implemented and tested with fakes, but **not yet proven on real audio**.
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser<br/>plain HTML/CSS/JS] <--> S[Python server<br/>aiohttp]
+  S <--> DB[(PostgreSQL)]
+  S --> Q[Job runner<br/>one GPU task at a time]
+  Q --> W[Whisper<br/>MLX worker process]
+  Q --> L[LLM<br/>LM Studio, local]
+  Q -.-> D[pyannote<br/>speaker worker]
 ```
-🎙 you talk ──► Whisper (MLX, on the Mac GPU) ──► live text on screen, ~1 s behind
-■ Stop     ──► one full pass over the whole take ──► cleaner final transcript, saved locally
-```
-- **Picker:** choose which downloaded model to use: Whisper turbo is fast, Whisper large is more accurate.
-- **Level meter:** with a "silence line" that shows what the software treats as speech.
-- **Test scripts:** three tabs for 2–3 people, around 30 s, 1 min and 1.5 min, with Greek, English tech words and fillers. One speaker is English-only.
-- **Scorer:** shows the % of words wrong, tech words right, numbers right, and fillers kept or dropped.
+
+Engineering points worth a look:
+
+- **Fits 32 GB:** a job runner and memory manager take turns on the GPU and refuse to load a model that will not fit.
+- **Does not trust the model:** replies must match a JSON schema, quotes are looked up in the transcript, and unsupported names are dropped in code.
+- **Long meetings:** transcripts are processed in chunks and then merged.
+- **Crash-safe jobs:** model work runs in child processes with heartbeats and cancel.
+- **Tests:** 960 passing, 14 GPU tests excluded from the default run (measured December 2026).
+- **Spec-first:** each change starts as an [OpenSpec](openspec/) proposal, then failing tests, then code. AI coding agents (Claude Code) did much of the implementation.
 
 ## Quick start (Apple Silicon Mac)
 
+You need Python 3.12 via [uv](https://docs.astral.sh/uv/), Homebrew, PostgreSQL, and [LM Studio](https://lmstudio.ai) for the write-ups.
+
 ```bash
-make setup     # once: ffmpeg, Python 3.12 venv, packages, Whisper models (~4.6 GB)
-make run       # open http://localhost:8765/library
-make test      # scorer tests
+cp .env.example .env   # set DATABASE_URL
+make setup             # once: ffmpeg, venv, packages, Whisper models (~4.6 GB)
+make migrate           # create the tables
+make run               # http://localhost:8765/library
+make test              # needs DATABASE_URL_TEST (a database whose name ends in _test)
 ```
-To score a take against the long script: `make record`, then `make score`. Takes saved from the page live in `sessions/`: `make score AUDIO=sessions/<file>.wav`.
+Models and ports are set in `models.toml` and `config.toml`.
 
 ### Who talked (optional, one-time Hugging Face step)
 The Analyse page has a "Who talked" card (pyannote community-1, run offline after the transcript). The model is gated, so once:
@@ -44,7 +71,7 @@ The Analyse page has a "Who talked" card (pyannote community-1, run offline afte
 
 After that the token is not needed any more: the model runs offline from the cache. Until then the card shows what is missing. Speaker labels are a guess (about 17-20% diarization error on meeting corpora, from the model card; not measured on your audio).
 
-## Measured so far (MacBook Pro M1 Pro, 32 GB)
+## Measured: speech-to-text (MacBook Pro M1 Pro, 32 GB)
 
 One real take of the 1.5-min "AI plan" script, read by one person in three voices:
 
@@ -58,15 +85,11 @@ One real take of the 1.5-min "AI plan" script, read by one person in three voice
 - **Caveats:**
   - These numbers come from one speaker and one take each, so they are not a benchmark.
   - The reader added a few words that aren't in the script, and those count as errors.
-  - The speed numbers for long meetings in the roadmap are estimates.
 
-## Roadmap (v2)
-1. **Save as you go:** write audio to disk every few seconds, so a crash or a closed tab loses nothing. Fix the in-memory copying so 2.5-hour meetings work.
-2. **Live and accurate:** turbo for the live text, while large re-does each finished sentence in the background, so Stop is almost instant.
-3. **Vocab hint per script:** automatically fill the hint with that script's tech words, then measure whether it helps.
-4. **Gemma clean-up:** a local LLM fixes spellings from a glossary, showing changes side by side, never rewriting.
-5. **Speaker labels:** "Speaker 1 / 2 / 3" (pyannote or FluidAudio).
-6. **Debrief:** summary and action items, built in parts for long meetings. *Yes, the rejected name came back as a feature.*
+## Next
+- Ask a question about a meeting and get the answer with timestamps.
+- Check that each quote really supports the point it is attached to.
+- Prove speaker labels on a real two-person recording.
 
 ## Research
 `research/greek-stt-candidates.md` compares the Greek speech-to-text options (Whisper, Canary, Parakeet, Parakeet-Greek, cloud APIs) with sources. The raw notes are in `research/notes/`.
