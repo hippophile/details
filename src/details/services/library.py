@@ -11,7 +11,10 @@ DUR_TOLERANCE_MS = 250   # container durations of lossy sources are only approxi
 COLS = ("id, title, started_at, duration_ms, size_bytes, (SELECT count(*)::int FROM stt_run WHERE stt_run.recording_id = recording.id) AS runs_count, deleted_at, series, "
         "(SELECT jsonb_build_object('status', a.status, 'stt_run_id', a.stt_run_id) FROM analysis_run a "
         "JOIN stt_run s ON s.id = a.stt_run_id WHERE s.recording_id = recording.id AND a.kind = 'brief' "
-        "ORDER BY a.created_at DESC, a.id LIMIT 1) AS brief")
+        "ORDER BY a.created_at DESC, a.id LIMIT 1) AS brief, "
+        "(SELECT jsonb_build_object('step', j.kind, 'state', j.status) FROM job j WHERE j.recording_id = recording.id "
+        "AND j.kind IN ('stt', 'diarize', 'analyse') AND j.status IN ('queued', 'running', 'cancelling') "
+        "ORDER BY j.created_at DESC, j.id LIMIT 1) AS activity")
 CONTENT_TYPES = {"flac": "audio/flac", "wav": "audio/wav", "mp3": "audio/mpeg", "ogg": "audio/ogg",
                  "m4a": "audio/mp4", "mp4": "audio/mp4"}
 
@@ -39,18 +42,32 @@ def _like(q):
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
+# library-search-rows: the earliest segment of the newest done, non-live-preview run whose folded text contains the query
+HIT = ("(SELECT jsonb_build_object('text', t.text, 'start_ms', t.start_ms, 'stt_run_id', t.stt_run_id) "
+       "FROM transcript_segment t WHERE t.stt_run_id = (SELECT s.id FROM stt_run s WHERE s.recording_id = recording.id "
+       "AND s.status = 'done' AND NOT COALESCE((s.settings->>'live_preview')::boolean, false) "
+       "ORDER BY s.created_at DESC, s.id DESC LIMIT 1) "
+       "AND fold(t.text) LIKE fold(%s) ESCAPE '\\' ORDER BY t.start_ms, t.idx LIMIT 1)")
+HIT_MIN = 2   # shorter queries match titles only
+
+
 async def list_items(pool, q="", trash=False, series=""):
+    """q: substring of the folded title or (2+ characters) of the newest done transcript; `hit` is that line or None."""
     where = ["deleted_at IS NOT NULL" if trash else "deleted_at IS NULL"]
-    args = []
+    args, hit, hit_args = [], "NULL::jsonb", []
     if q:
-        where.append("title ILIKE %s ESCAPE '\\'")
+        if len(q) >= HIT_MIN:
+            hit, hit_args = HIT, [_like(q)]
+            where.append("(fold(title) LIKE fold(%s) ESCAPE '\\' OR h.hit IS NOT NULL)")
+        else:
+            where.append("fold(title) LIKE fold(%s) ESCAPE '\\'")
         args.append(_like(q))
     if series:
         where.append("lower(series) = lower(%s)")
         args.append(series)
     async with pool.connection() as c:
-        cur = await c.execute(f"SELECT {COLS} FROM recording WHERE {' AND '.join(where)} "
-                              "ORDER BY started_at DESC, created_at DESC", args)
+        cur = await c.execute(f"SELECT {COLS}, h.hit FROM recording CROSS JOIN LATERAL (SELECT {hit} AS hit) h "
+                              f"WHERE {' AND '.join(where)} ORDER BY started_at DESC, created_at DESC", hit_args + args)
         return [item(r) for r in await cur.fetchall()]
 
 

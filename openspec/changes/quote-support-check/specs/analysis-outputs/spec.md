@@ -6,7 +6,7 @@ The system SHALL, when asked for an analysis group, ask a model in batches wheth
 
 #### Scenario: Contradicting quote
 
-- **GIVEN** a notes bullet "irregular verbs take no ge-" whose quote says they take "ge-"
+- **GIVEN** a notes bullet "the release moved to Friday whose quote says it stays on Monday
 - **WHEN** the support check runs and the model answers `no`
 - **THEN** the item is stored with `support.verdict` `no` and shown greyed with ✕
 

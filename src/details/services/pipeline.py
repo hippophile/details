@@ -6,7 +6,7 @@ import logging
 from aiohttp import web
 
 from ..llm.schemas import KINDS
-from . import diarization, stt_runs
+from . import diarization, library, stt_runs
 from .models import diar_status
 from .stt_runs import StartError
 
@@ -40,7 +40,8 @@ def describe(settings, registry):
 
 async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None, also=None, llm_model=None, kinds=None,
                 people=None):
-    """-> (stt_run_id, job_id). Missing arguments come from [pipeline]. StartError: 422 bad choice, 404 recording, 409 model.
+    """-> (stt_run_id, job_id). Missing arguments come from [pipeline]. StartError: 422 bad choice, 404 recording, 409 model,
+    409 while the recording has a queued, running or cancelling transcription, speaker or analysis job (library-status-refresh).
     people (pipeline-speakers): None or 1 = no speaker run; 2-10 = a speaker run with exactly that many speakers between
     the transcript and the analysis (diarization.StartError 409 with a hint when the speaker model is unavailable)."""
     p = settings.pipeline
@@ -56,6 +57,7 @@ async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None,
         raise StartError(422, f"kinds must be a non-empty list of: {', '.join(KINDS)}")
     if people is not None and (type(people) is not int or not 1 <= people <= diarization.HINT_MAX):
         raise StartError(422, f"people must be a whole number from 1 to {diarization.HINT_MAX}")
+    await _check_idle(pool, recording_id)
     then = {"llm_model": llm_model, "kinds": list(dict.fromkeys(kinds))}
     if people is None or people == 1:
         return await stt_runs.start_run(pool, jobs, registry, settings, recording_id, stt_model, language="el",
@@ -65,6 +67,23 @@ async def start(pool, jobs, registry, settings, recording_id, *, stt_model=None,
         raise diarization.StartError(409, reason, hint)
     return await stt_runs.start_run(pool, jobs, registry, settings, recording_id, stt_model, language="el",
                                     also=also, then={**then, "people": people}, then_step="then_diarize")
+
+
+BUSY = {"stt": "being transcribed", "diarize": "getting speaker labels", "analyse": "getting its brief written"}
+
+
+async def _check_idle(pool, recording_id):
+    """StartError 409 when the recording already has an open job of the chain (same query as the Library's `activity`).
+    Check-then-insert: two posts in the same instant can both pass (no lock)."""
+    rid = library.as_uuid(recording_id)
+    if not rid:
+        return                                          # start_run answers 404
+    async with pool.connection() as c:
+        cur = await c.execute("SELECT kind FROM job WHERE recording_id=%s AND kind IN ('stt', 'diarize', 'analyse') "
+                              "AND status IN ('queued', 'running', 'cancelling') ORDER BY created_at DESC, id LIMIT 1", (rid,))
+        row = await cur.fetchone()
+    if row:
+        raise StartError(409, f"this recording is already {BUSY[row['kind']]}: wait for it to finish")
 
 
 async def auto_start(pool, jobs, registry, settings, recording_id):

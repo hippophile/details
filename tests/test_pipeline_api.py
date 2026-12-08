@@ -148,3 +148,47 @@ def test_refused_analysis_fails_the_step_with_the_message_and_keeps_the_transcri
     api(db_url, mk_settings, body, hub_with(tmp_path, TURBO, LARGE),
         DETAILS_PATHS_PROMPTS_DIR=str(tmp_path / "noprompts"))
     assert db.execute("SELECT count(*) FROM analysis_run").fetchone()[0] == 0
+
+
+def test_second_start_while_a_job_is_open_is_409_and_adds_nothing(db, db_url, mk_settings, tmp_path, monkeypatch):
+    fake_worker_env(monkeypatch, tmp_path, delay=1)            # 1 s per window: the first job is still open
+    rid = rec(db, mk_settings(db_url), seconds=8)
+
+    async def body(c, s):
+        assert (await post(c, rid)).status == 202
+        r = await post(c, rid)
+        assert r.status == 409 and "already" in (await r.json())["error"]
+        item = await (await c.get(f"/api/recordings/{rid}")).json()
+        assert item["activity"]["step"] == "stt" and item["activity"]["state"] in ("queued", "running")
+    api(db_url, mk_settings, body, hub_with(tmp_path, TURBO, LARGE))
+    assert db.execute("SELECT count(*) FROM job").fetchone()[0] == 1
+    assert db.execute("SELECT count(*) FROM stt_run").fetchone()[0] == 1
+
+
+def test_a_cancelling_or_queued_job_blocks_a_new_start_and_finished_ones_do_not(db, db_url, mk_settings, tmp_path):
+    """pipeline.start on its own pool (no app, so no runner picks up the inserted jobs)."""
+    from details.db import open_pool
+    from details.services import pipeline
+    from details.services.models import load_registry
+    from details.services.stt_runs import StartError
+    from details.settings import REPO_ROOT
+    s = mk_settings(db_url, DETAILS_PATHS_HF_HUB=str(hub_with(tmp_path, TURBO, LARGE)))
+    registry = load_registry(REPO_ROOT / "models.toml")
+    got = {}
+    for status in ("queued", "running", "cancelling", "done", "failed", "cancelled"):
+        rid = rec(db, s, title=status)
+        db.execute("INSERT INTO job (recording_id, kind, status) VALUES (%s, 'diarize', %s)", (rid, status))
+
+        async def go():
+            pool = await open_pool(db_url)
+            try:
+                await pipeline.start(pool, None, registry, s, rid)    # jobs=None: a start that passes the check fails later
+            except StartError as e:
+                return e.status
+            except AttributeError:
+                return "passed the check"
+            finally:
+                await pool.close()
+        got[status] = asyncio.run(go())
+    assert got == {"queued": 409, "running": 409, "cancelling": 409, "done": "passed the check",
+                   "failed": "passed the check", "cancelled": "passed the check"}

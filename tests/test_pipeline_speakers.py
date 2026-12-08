@@ -77,7 +77,7 @@ def test_two_people_chain_labels_the_brief(db, db_url, mk_settings, tmp_path, mo
                                                "people": 2}
 
         async def diar_made():
-            return count(db, "diarization_run") == 1
+            return count(db, "diarization_run", "WHERE job_id IS NOT NULL") == 1
         await wait_until(diar_made, what="speaker run created", timeout=40)
         dr, settings, diar_job = db.execute("SELECT id::text, settings, job_id::text FROM diarization_run").fetchone()
         assert settings["min_speakers"] == 2 and settings["max_speakers"] == 2
@@ -110,10 +110,11 @@ def test_no_people_null_and_one_are_todays_chain_without_the_speaker_model(db, d
     from details.services import models
     monkeypatch.setattr(models, "pyannote_importable", lambda: False)      # speakers unavailable: not needed here
     fake_worker_env(monkeypatch, tmp_path)
-    rid = rec(db, mk_settings(db_url), seconds=2)
+    variants = ({}, {"people": None}, {"people": 1})
+    rids = [rec(db, mk_settings(db_url), seconds=2) for _ in variants]     # one each: a second start on one recording is 409
 
     async def body(c, s):
-        for extra in ({}, {"people": None}, {"people": 1}):
+        for rid, extra in zip(rids, variants):
             r = await post(c, rid, **extra)
             assert r.status == 202, extra
             j = await r.json()

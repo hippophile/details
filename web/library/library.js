@@ -1,21 +1,11 @@
 // Library page: list/search, play, edit title and series, trash/restore, import. All text is set via textContent.
 (function () {
   const $ = (id) => document.getElementById(id);
+  const poll = window.LibraryStatus.poller((fn, ms) => setTimeout(fn, ms), clearTimeout, 5000);
   const rows = $("rows"), statusEl = $("status"), q = $("q"), dlg = $("confirmDlg");
-  let trashView = false, timer = null, seq = 0, seriesFilter = "", lastList = [], pipe = null, poll = null;
+  let trashView = false, timer = null, seq = 0, seriesFilter = "", lastList = [], pipe = null;
 
   function say(msg, bad) { statusEl.textContent = msg || ""; statusEl.className = bad ? "err" : ""; }
-  function fmtDur(ms) {
-    const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
-    const p = (n) => String(n).padStart(2, "0");
-    return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`;
-  }
-  function fmtSize(b) {
-    if (b == null) return "";
-    if (b >= 1e9) return (b / 1e9).toFixed(1) + " GB";
-    if (b >= 1e6) return (b / 1e6).toFixed(1) + " MB";
-    return Math.max(1, Math.round(b / 1e3)) + " KB";
-  }
   async function api(path, opts) {
     const r = await fetch(path, opts);
     let j = null;
@@ -29,20 +19,7 @@
     if (text != null) e.textContent = text;
     return e;
   }
-  function cell(tr, text, cls, label) {
-    const td = el("td", cls ? { className: cls } : null, text);
-    if (label) td.dataset.label = label;
-    tr.appendChild(td);
-    return td;
-  }
 
-  // Brief column: none / queued / running / done (links to Analyse) / failed
-  function briefCell(tr, r) {
-    const td = cell(tr, "", "brief", "Brief"), b = r.brief;
-    if (!b) { td.textContent = "none"; return; }
-    if (b.status === "done") td.appendChild(el("a", { href: `/analyse?rec=${encodeURIComponent(r.id)}&run=${encodeURIComponent(b.stt_run_id)}` }, "done"));
-    else td.textContent = b.status;
-  }
   async function oneClick(r, btn) {
     btn.disabled = true;
     try { await api(`/api/recordings/${r.id}/pipeline`, { method: "POST" }); say(`Started: "${r.title}" is being transcribed, then the Brief is written.`); }
@@ -61,7 +38,10 @@
     });
   }
 
-  function startRename(r, td, names) {
+  // Rename opens under the title line; the row (and any player in it) stays in place.
+  function startRename(ui, names) {
+    if (ui.renaming) return;
+    const r = ui.r;
     const inp = el("input", { type: "text", className: "rename", value: r.title, maxLength: 200 });
     inp.setAttribute("aria-label", "Recording title");
     const ser = el("input", { type: "text", className: "rename", value: r.series || "", maxLength: 80, placeholder: "Series (optional)" });
@@ -79,37 +59,61 @@
       if (save && inp.value.trim() && inp.value.trim() !== r.title) body.title = inp.value;
       if (save && ser.value.trim() !== (r.series || "")) body.series = ser.value;
       if (Object.keys(body).length) {
-        try { await api(`/api/recordings/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify(body) }); say("Saved."); }
-        catch (e) { say("Save failed: " + e.message, true); }
+        try {
+          const j = await api(`/api/recordings/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+                                                           body: JSON.stringify(body) });
+          ui.r = { ...ui.r, title: j.title, series: j.series };
+          ui.name.textContent = j.title;
+          R.fillSeries(ui);
+          say("Saved.");
+        } catch (e) { say("Save failed: " + e.message, true); }
       }
+      box.remove();
+      ui.name.hidden = false;
+      ui.renaming = false;
       load();
     };
     box.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); });
     box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) finish(true); });
-    td.textContent = "";
-    td.appendChild(box);
+    ui.renaming = true;
+    ui.name.hidden = true;
+    ui.title.insertBefore(box, ui.meta);
     inp.focus();
     inp.select();
   }
 
-  function addPlayer(r, td, btn) {
-    if (td.querySelector("audio")) return;
-    const a = el("audio", { controls: true, preload: "none", src: `/api/recordings/${r.id}/audio` });
-    a.setAttribute("aria-label", "Play " + r.title);
-    td.appendChild(a);
-    btn.hidden = true;
-    a.play().catch(() => {});
-  }
+  const R = window.LibraryRows.create(document, rows, {
+    trash: () => trashView,
+    pipeTitle: () => (pipe ? pipe.title : null),
+    on: {
+      series: (name) => { seriesFilter = name; load(); },
+      rename: (ui) => startRename(ui, [...new Set(lastList.map((x) => x.series).filter(Boolean))].sort()),
+      oneClick: (ui, btn) => oneClick(ui.r, btn),
+      restore: async (ui) => {
+        try { await api(`/api/recordings/${ui.r.id}/restore`, { method: "POST" }); say("Restored."); load(); }
+        catch (e) { say("Restore failed: " + e.message, true); }
+      },
+      del: async (ui, tr) => {
+        if (!await confirmTrash(ui.r.title)) return;
+        try {
+          await api(`/api/recordings/${ui.r.id}`, { method: "DELETE" });
+          if (ui.audio) ui.audio.pause();
+          tr.remove();                                   // the user asked for it: this row goes even with a player open
+          say("Moved to trash.");
+          load();
+        } catch (e) { say("Delete failed: " + e.message, true); }
+      },
+    },
+  });
 
   function render(list) {
     lastList = list;
-    rows.textContent = "";
     const chip = $("seriesChip");
     chip.hidden = !seriesFilter;
     $("seriesChipName").textContent = seriesFilter;
+    R.render(list);
     $("empty").hidden = list.length > 0;
-    $("tbl").hidden = list.length === 0;
+    $("tbl").hidden = rows.children.length === 0;
     if (!list.length) {
       $("empty").textContent = "";
       if (trashView) $("empty").textContent = "The trash is empty.";
@@ -119,47 +123,6 @@
         $("empty").appendChild(el("a", { href: "/record" }, "Record one"));
         $("empty").appendChild(document.createTextNode(" or import a file."));
       }
-    }
-    for (const r of list) {
-      const tr = el("tr");
-      const t = cell(tr, r.title, "title");
-      const sc = cell(tr, "", "series", "Series");
-      if (r.series) {
-        const f = el("button", { type: "button", className: "btn sm ghost", title: "Show only this series" }, r.series);
-        f.onclick = () => { seriesFilter = r.series; load(); };
-        sc.appendChild(f);
-      }
-      cell(tr, new Date(r.started_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), "when", "Date");
-      cell(tr, fmtDur(r.duration_ms), "num", "Length");
-      cell(tr, fmtSize(r.size_bytes), "num", "Size");
-      cell(tr, String(r.runs_count), "num", "Runs");
-      briefCell(tr, r);
-      const act = el("td", { className: "actions" });
-      if (trashView) {
-        const b = el("button", { type: "button", className: "btn sm" }, "Restore");
-        b.onclick = async () => {
-          try { await api(`/api/recordings/${r.id}/restore`, { method: "POST" }); say("Restored."); load(); }
-          catch (e) { say("Restore failed: " + e.message, true); }
-        };
-        act.appendChild(b);
-      } else {
-        const play = el("button", { type: "button", className: "btn sm" }, "Play");
-        play.onclick = () => addPlayer(r, t, play);
-        const ana = el("a", { className: "btn sm ghost", href: `/analyse?rec=${encodeURIComponent(r.id)}` }, "Analyse");
-        const one = el("button", { type: "button", className: "btn sm", title: pipe ? pipe.title : "Transcribe, then write the Brief" }, "Transcribe + Brief");
-        one.onclick = () => oneClick(r, one);
-        const ren = el("button", { type: "button", className: "btn sm ghost" }, "Edit");
-        ren.onclick = () => startRename(r, t, [...new Set(lastList.map((x) => x.series).filter(Boolean))].sort());
-        const del = el("button", { type: "button", className: "btn sm ghost" }, "Delete");
-        del.onclick = async () => {
-          if (!await confirmTrash(r.title)) return;
-          try { await api(`/api/recordings/${r.id}`, { method: "DELETE" }); say("Moved to trash."); load(); }
-          catch (e) { say("Delete failed: " + e.message, true); }
-        };
-        act.append(play, one, ana, ren, del);
-      }
-      tr.appendChild(act);
-      rows.appendChild(tr);
     }
   }
 
@@ -172,10 +135,10 @@
     try {
       if (!pipe) pipe = await api("/api/pipeline").catch(() => null);      // only its title (which models) is needed
       const list = await api("/api/recordings?" + p);
-      if (my === seq) render(list);
-      clearTimeout(poll);
-      if (my === seq && list.some((x) => x.brief && ["queued", "running"].includes(x.brief.status))) poll = setTimeout(load, 5000);
-    } catch (e) { say("Could not load the library: " + e.message, true); }
+      if (poll.after(my, seq, list, load)) render(list);
+    } catch (e) {
+      if (poll.after(my, seq, lastList, load)) say("Could not load the library: " + e.message, true);   // retried while rows are busy
+    }
   }
 
   $("seriesClear").onclick = () => { seriesFilter = ""; load(); };

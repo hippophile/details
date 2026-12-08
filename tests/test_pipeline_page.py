@@ -22,11 +22,15 @@ def test_pipeline_info_names_the_models(mk_settings):
 
 def test_library_page_has_brief_column_and_one_click_button(mk_settings):
     _, html = get(mk_settings, "/library")
-    assert "<th>Brief</th>" in html
+    assert "/library/status.js" in html                         # the status sits on each row's second line
     _, js = get(mk_settings, "/library/library.js")
-    for needle in ("Transcribe + Brief", "/pipeline", "/api/pipeline", "r.brief", "/analyse?rec="):
+    for needle in ("/pipeline", "/api/pipeline"):
         assert needle in js, needle
     assert "innerHTML" not in js
+    _, rw = get(mk_settings, "/library/rows.js")                  # the row (and its button) is built here
+    assert "Transcribe + Brief" in rw and "innerHTML" not in rw
+    _, st = get(mk_settings, "/library/status.js")                # row status (brief, activity) lives here
+    assert "r.brief" in st and "/analyse?rec=" in st and "innerHTML" not in st
 
 
 def test_analyse_page_has_one_click_button(mk_settings):

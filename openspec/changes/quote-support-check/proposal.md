@@ -2,7 +2,7 @@
 
 ## Driver
 Roast 2026-11-27: "found" only proves the words were said. Example: a Notes bullet said irregular verbs take no
-"ge-" while its quote said they do; still "found". Backlog item "Check that a quote supports its claim".
+"ge-" while its quote said it had not; still "found". Backlog item "Check that a quote supports its claim".
 
 ## Decision
 1. **On request, not by default** (it costs a model call per batch). Button "Check quotes" on the Write-up card for
@@ -21,7 +21,7 @@ Roast 2026-11-27: "found" only proves the words were said. Example: a Notes bull
 ## Verification
 Red first with fake LM Studio: batching (31 pairs → 3 calls), missing pair → unchecked, invalid reply retried,
 stored on the right items across kinds, Markdown marker, page badges. Real (orchestrator): run on
-`lesson-B`'s old Krikri analysis and check that the known bad pair (irregular verbs / "ge-") gets `no`;
+`lesson-B`'s old Krikri analysis and check that the known bad pair (release day) gets `no`;
 report all verdicts and time.
 
 ## Caveats
