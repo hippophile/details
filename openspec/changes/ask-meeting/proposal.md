@@ -19,7 +19,7 @@ does not handle Whisper's accent/spelling noise as well as `norm`.
    excerpts, in the question's language, JSON `{answer, quotes:[{quote}], found: bool}`; `found=false` with a short
    "not in the recording" answer is allowed. Validated, one retry. Quotes verified and located like write-ups
    (`at_ms`).
-3. **Storage:** migration `0011_question.sql`: `question(id, recording_id, stt_run_id, model_id, text, answer jsonb,
+3. **Storage:** migration `0012_question.sql`: `question(id, recording_id, stt_run_id, model_id, text, answer jsonb,
    status, error, wall_ms, tokens_in, tokens_out, created_at)`; rows cascade with the recording.
 4. **API:** `POST /api/stt-runs/{id}/questions {text, model_id}` (1–500 characters) → 202 `{question_id, job_id}`;
    job kind `ask`: `lm_load → ask → lm_unload`. `GET /api/recordings/{id}/questions` newest first.
@@ -37,8 +37,20 @@ Single recording only. Each question loads the model (seconds to a minute) unles
 still be wrong even with found quotes.
 
 ## Corrections after the independent audit (2026-11-27)
-- Migration is `0011_question.sql` (after `meeting-series`' 0010); `tests/test_migrate.py` ignore lists gain
-  `"0011_*"` and `test_recording_migration.py`'s table allow-list gains `question`.
+- Migration is `0012_question.sql` (after `meeting-series`' 0010); `tests/test_migrate.py` ignore lists gain
+  `"0012_*"` and `test_recording_migration.py`'s table allow-list gains `question`.
 - `details.runner.steps_ask` is added to `STEP_MODULES`; it has its own `bind(pool, settings)` wired like the others.
 - The `ask` job carries `model_id` in its job params so the analyse unload guard sees a queued same-model job.
 - The answer JSON keeps `{answer, found, quotes:[{quote}]}` so `quotes.verify`/`quotes.locate` work on it unchanged.
+
+## Refresh 2026-12-08 (these override anything above)
+- Migration is `0012_question.sql` (`0011_fold` exists); migration test whitelists gain `0012_*`.
+- Speakers: when the transcript run has a finished speaker run, excerpt lines carry the speaker's name (the user's
+  name for it, else the raw label), reusing `services/diarization.labelled_lines`, so "what did X say" can work.
+  Practice: speaker-turn chunks with timestamps (arxiv.org/pdf/2608.24048, dzone.com/articles/meeting-audio-rag-foundry).
+  Quotes are verified and located against the label-free transcript text.
+- Word forms: Greek and English are inflected and plain BM25 would miss "popups" vs "popup". Tokens are
+  `quotes.norm` words cut to their first 5 characters (our assumption, no study found for Greek; covered by tests).
+- Embeddings / hybrid search stay out until real questions show misses.
+- `ask` jobs do not block "Transcribe + Brief" and are not shown as work on Library rows.
+- Real check: the user's recordings stay out of tests, specs and commits; report hits and misses only.

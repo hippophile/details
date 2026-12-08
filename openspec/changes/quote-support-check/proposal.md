@@ -45,3 +45,9 @@ The checker is the same kind of small local model: it can be wrong too. It reduc
 - **Schemas:** `support` (`{verdict: enum supports|partly|no|unchecked, reason: string}`) is added to every item
   definition above in the five schema files (all have `additionalProperties:false`) and to `CODE_FIELDS`.
 - `POST .../support` answers 409 while any analysis of the group is queued or running.
+
+## Refresh 2026-12-08
+- A verdict is a hint, never a deletion: small local judges are unreliable (arxiv.org/pdf/2508.18076), so items stay
+  and the page text says the check itself can be wrong.
+- Real check: before trusting it, compare at least 10 verdicts on a real analysis with a hand reading and report the
+  agreement; real quotes stay out of tests, specs and commits.

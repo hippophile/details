@@ -15,3 +15,15 @@ The system SHALL answer a question about a transcript run by retrieving the best
 - **GIVEN** a transcript that never mentions a budget
 - **WHEN** the user asks about the budget and the model returns `found: false`
 - **THEN** the page shows "Not found in this recording."
+
+#### Scenario: Another form of the word
+
+- **GIVEN** a transcript that says "αποφάσεις"
+- **WHEN** the user asks with "απόφαση"
+- **THEN** that part of the transcript is among the excerpts sent to the model
+
+#### Scenario: Speakers are known
+
+- **GIVEN** a transcript run with a finished speaker run where one speaker is named "Anna"
+- **WHEN** a question is asked
+- **THEN** the excerpt lines carry "Anna" and quotes are still located in the transcript
