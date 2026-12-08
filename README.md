@@ -28,7 +28,7 @@ We went with **detAIls**, because the devil is in them, and now so is the AI.
 | **Compare** | Run different speech and language models on the same recording, and version the prompts. |
 | **One click** | "Transcribe + Brief" chains the jobs. Give the number of people and the brief gets speaker labels. |
 
-Speaker labels ("who talked", pyannote) run on real recordings, but **their accuracy is not measured yet**. Automatic counting has under-counted, so give the number of people.
+Speaker labels ("who talked", pyannote) run on real recordings, but **their accuracy is not measured yet**. Automatic counting has under-counted, so give the number of people. Names can be wrong when people talk over each other: in one by-ear check on fast two-person talk, most sampled pieces held both voices.
 
 ## How it works
 
