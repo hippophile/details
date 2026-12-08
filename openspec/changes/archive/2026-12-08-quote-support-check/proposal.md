@@ -1,8 +1,7 @@
 # quote-support-check: does the quote actually back the point?
 
 ## Driver
-Roast 2026-11-27: "found" only proves the words were said. Example: a Notes bullet said irregular verbs take no
-"ge-" while its quote said it had not; still "found". Backlog item "Check that a quote supports its claim".
+Roast 2026-11-27: "found" only proves the words were said. Example: a Notes bullet said the release moved to Friday while its quote said it had not; still "found". Backlog item "Check that a quote supports its claim".
 
 ## Decision
 1. **On request, not by default** (it costs a model call per batch). Button "Check quotes" on the Write-up card for

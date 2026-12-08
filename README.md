@@ -22,6 +22,8 @@ We went with **detAIls**, because the devil is in them, and now so is the AI.
 | **Record** | Live transcript and rolling notes while you talk. Audio is saved as you go. |
 | **Transcribe** | Whisper (MLX, Mac GPU), large-v3 or turbo. Cleans up known Whisper junk and repeat loops. |
 | **Brief** | Decisions, disagreements, to-dos, open questions, chapters. Quotes are checked against the transcript and click through to the audio. |
+| **Ask** | Ask one recording a question and get an answer with quotes you can play. It searches by words, so ask in the language that was spoken. |
+| **Find** | Library search finds words said in meetings, ignoring Greek accents. |
 | **Follow up** | Tick to-dos, mark a decision wrong, copy a follow-up email, carry open items to the next meeting in a series. |
 | **Compare** | Run different speech and language models on the same recording, and version the prompts. |
 | **One click** | "Transcribe + Brief" chains the jobs. Give the number of people and the brief gets speaker labels. |
@@ -46,7 +48,7 @@ Engineering points worth a look:
 - **Does not trust the model:** replies must match a JSON schema, quotes are looked up in the transcript, and unsupported names are dropped in code.
 - **Long meetings:** transcripts are processed in chunks and then merged.
 - **Crash-safe jobs:** model work runs in child processes with heartbeats and cancel.
-- **Tests:** 967 passing, 14 GPU tests excluded from the default run (measured December 2026).
+- **Tests:** 1033 passing, 15 GPU tests excluded from the default run (measured December 2026).
 - **Spec-first:** each change starts as an [OpenSpec](openspec/) proposal, then failing tests, then code. AI coding agents (Claude Code) did much of the implementation.
 
 ## Quick start (Apple Silicon Mac)
@@ -87,8 +89,8 @@ One real take of the 1.5-min "AI plan" script, read by one person in three voice
   - The reader added a few words that aren't in the script, and those count as errors.
 
 ## Next
-- Ask a question about a meeting and get the answer with timestamps.
-- Check that each quote really supports the point it is attached to.
+- "Ask" across languages: an English question does not find a Greek answer yet.
+- A better quote check. It runs today, but only its warnings are shown: the local model passed a quote that contradicted its point.
 - Measure speaker-label accuracy against hand notes.
 
 ## Research

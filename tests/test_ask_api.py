@@ -52,12 +52,12 @@ def test_answer_is_stored_with_the_moment_of_each_found_quote(db, db_url, mk_set
     rid, run_id = seed_run(db, mk_settings(db_url), segs=SEGS, language="en")
 
     async def body(c, fake):
-        r = await ask(c, run_id, "when do we ship?")
+        r = await ask(c, run_id, "what did we say about popups?")
         assert r.status == 202
         j = await r.json()
         q = await answered(c, rid)
         assert q["status"] == "done" and q["id"] == j["question_id"] and q["stt_run_id"] == run_id, q
-        assert q["text"] == "when do we ship?" and q["answer"]["found"] is True
+        assert q["text"] == "what did we say about popups?" and q["answer"]["found"] is True
         first, second = q["answer"]["quotes"]
         assert first["verified"] is True and first["at_ms"] == 1000
         assert second["verified"] is False and "at_ms" not in second

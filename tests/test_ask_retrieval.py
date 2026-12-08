@@ -46,7 +46,7 @@ def test_bm25_matches_the_formula():
     ("Τι είπαμε για το DEPLOY;", (300_000, "Θα κάνουμε deploy την Τρίτη.")),               # English term, any case
     ("τι λέει το documentation;", (450_000, "Το documentaton είναι έτοιμο.")),              # Whisper misspelling
     ("ποια απόφαση πήραμε;", (120_000, "ΟΙ ΑΠΟΦΆΣΕΙΣ ΘΑ ΓΡΑΦΤΟΥΝ ΑΥΡΙΟ.")),                 # accents, capitals, word form
-    ("when do we ship?", (520_000, "No popups on the first page.")),
+    ("what did we say about popups?", (520_000, "No popups on the first page.")),
 ])
 def test_the_matching_part_is_sent_and_far_away_filler_is_not(question, line):
     ex = ask.retrieve(with_lines(line), question, window_s=60, top_k=6, max_chars=50_000)
