@@ -60,3 +60,9 @@ Six questions on one 2 h meeting with gemma-12b. First run: the common-word rule
 4 of 6 right. Misses: an English question whose answer was said in Greek (word search cannot cross languages), and one
 where the right lines were sent and the model said "not found". Three right answers had no quote; the code now rejects
 that and retries. That last version is **not yet run on a real model** (not enough free memory).
+
+## Rerun 2026-12-08 on the latest code (gemma-12b, 28-48 s each)
+The six questions again: three answered with found quotes (one of the three answers is muddled), one "not found"
+correct, one weak (an English question whose answer was said in Greek), one where the model gave no quote twice.
+That last case failed the job; it now ends as "the model could not point to a line". Closed as a usable first version
+with these limits.

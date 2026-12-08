@@ -6,8 +6,8 @@ const { supportBadge, supportLine, greyed, briefView } = createRequire(import.me
 const no = { verdict: "no", reason: "the quote says Monday" };
 
 test("a badge per verdict: glyph, words, reason in the title and in text for screen readers", () => {
-  assert.deepEqual(supportBadge({ quote: "q", support: { verdict: "supports", reason: "same point" } }),
-    { cls: "sup supports", glyph: "✓", words: "supports", title: "Quote supports the point: same point", sr: ": same point" });
+  // "supports" is not shown: on real meetings the model passed quotes that contradict their point
+  assert.equal(supportBadge({ quote: "q", support: { verdict: "supports", reason: "same point" } }), null);
   const b = supportBadge({ quote: "q", support: no });
   assert.equal(b.glyph, "✕");
   assert.equal(b.cls, "sup no");
@@ -25,7 +25,7 @@ test("an item whose quote does not support it is greyed like an unfound quote", 
   assert.equal(greyed({ verified: true }), false);
 });
 
-test("the count line names each verdict and says the check can be wrong", () => {
+test("the count line reports only warnings and never reads as approval", () => {
   const c = { sections: [{ heading: "h", bullets: [
     { text: "a", quote: "q", support: { verdict: "supports", reason: "" } },
     { text: "b", quote: "q", support: { verdict: "supports", reason: "" } },
@@ -34,9 +34,11 @@ test("the count line names each verdict and says the check can be wrong", () => 
     { text: "e", quote: "q", support: { verdict: "unchecked", reason: "" } },
     { text: "f", quote: "q" }] }] };
   const line = supportLine(c);
-  assert.match(line, /^Checked 4: 2 support, 1 partly, 1 do not/);
+  assert.match(line, /^Checked 4: 1 does not support its point \(greyed out\), 1 only partly\./);
+  assert.match(line, /No warning does not mean the quote is right/);
+  assert.doesNotMatch(line, /2 support/);
   assert.match(line, /1 could not be checked/);
-  assert.match(line, /can be wrong/);
+  assert.match(supportLine({ bullets: [{ support: { verdict: "supports", reason: "" } }] }), /^Checked 1: no warnings\./);
   assert.equal(supportLine({ sections: [{ heading: "h", bullets: [{ text: "a", quote: "q" }] }] }), "");
 });
 

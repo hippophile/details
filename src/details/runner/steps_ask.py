@@ -61,11 +61,14 @@ async def ask_step(ctx):
                                        cfg.max_tokens)
         except LLMError as e:
             raise StepError(str(e)) from None
-        if not att[-1].valid:
+        if not att[-1].valid and att[-1].errors[0] == ask.NO_QUOTE:    # nothing to check it against: not shown
+            answer = {"found": False, "unbacked": True, "answer": "", "quotes": []}
+        elif not att[-1].valid:
             raise StepError("the model's reply could not be used: " + att[-1].errors[0])
-        answer, _, _ = quotes.verify(att[-1].content, " ".join(t for _, t in plain))
-        sent = {ms for excerpt in excerpts for ms, _ in excerpt}       # a repeated phrase: the place the model read wins
-        answer = quotes.locate(quotes.locate(answer, plain), [(ms, t) for ms, t in plain if ms in sent])
+        else:
+            answer, _, _ = quotes.verify(att[-1].content, " ".join(t for _, t in plain))
+            sent = {ms for excerpt in excerpts for ms, _ in excerpt}   # a repeated phrase: the place the model read wins
+            answer = quotes.locate(quotes.locate(answer, plain), [(ms, t) for ms, t in plain if ms in sent])
     async with _POOL.connection() as c:
         await c.execute("UPDATE question SET status='done', answer=%s, wall_ms=%s, tokens_in=%s, tokens_out=%s "
                         "WHERE id=%s", (Jsonb(answer), totals["wall_ms"], totals["tokens_in"], totals["tokens_out"], qid))

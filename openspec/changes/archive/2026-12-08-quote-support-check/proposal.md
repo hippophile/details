@@ -56,3 +56,7 @@ The checker is the same kind of small local model: it can be wrong too. It reduc
 29 quotes of one old analysis. krikri-8b: 10 supports, 9 partly, 10 no (59 s). gemma-12b: 14, 2, 13 (95 s). The known
 contradicting pair got `partly` from krikri-8b and `supports` from gemma-12b, never `no`. Hand reading of 10 krikri
 verdicts: 6 agree. The mechanics work; the judgement is not reliable enough to trust a "supports".
+
+## Decision 2026-12-08 after the real check (owner)
+Show warnings only. `supports` has no badge and no count; the count line says that no warning does not mean the quote
+is right. The change is closed on that basis: the check is a hint for where to look, not a verification.

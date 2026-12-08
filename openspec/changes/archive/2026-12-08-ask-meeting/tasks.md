@@ -5,6 +5,6 @@
 ## 2. Implement (green)
 - [x] 2.1 retrieval. 2.2 step + prompt. 2.3 migration (TEST db only) + API. 2.4 page. 2.5 `make test` once.
 ## 3. Prove (orchestrator)
-- [ ] 3.1 Migration on the app db, 6 real questions on `meeting-A`.
+- [x] 3.1 Migration on the app db, 6 real questions on `meeting-A`.
 ## 4. Close (orchestrator)
-- [ ] 4.1 validate, archive, commit.
+- [x] 4.1 validate, archive, commit.

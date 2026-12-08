@@ -417,3 +417,59 @@ The system SHALL serve `GET /api/outputs/{id}/email` for brief outputs as plain 
 - **GIVEN** a notes output
 - **WHEN** its email is requested
 - **THEN** the response is 409
+
+### Requirement: Ask a question about one recording
+
+The system SHALL answer a question about a transcript run by retrieving the best-matching transcript windows with BM25 over normalised tokens, asking the chosen model to answer only from those excerpts with verbatim quotes, and storing the question, answer and located quotes.
+
+#### Scenario: Answer with a moment
+
+- **GIVEN** a transcript where "ship on Friday" is said at 32:00
+- **WHEN** the user asks "when do we ship?"
+- **THEN** the answer has a found quote located at 32:00 and the page shows it as ▶ 32:00
+
+#### Scenario: Not in the recording
+
+- **GIVEN** a transcript that never mentions a budget
+- **WHEN** the user asks about the budget and the model returns `found: false`
+- **THEN** the page shows "Not found in this recording."
+
+#### Scenario: Another form of the word
+
+- **GIVEN** a transcript that says "αποφάσεις"
+- **WHEN** the user asks with "απόφαση"
+- **THEN** that part of the transcript is among the excerpts sent to the model
+
+#### Scenario: Speakers are known
+
+- **GIVEN** a transcript run with a finished speaker run where one speaker is named "Anna"
+- **WHEN** a question is asked
+- **THEN** the excerpt lines carry "Anna" and quotes are still located in the transcript
+
+#### Scenario: An answer with nothing to back it
+
+- **GIVEN** the model answers `found: true` without a quote, twice
+- **WHEN** the question is finished
+- **THEN** the answer is not shown, the question is done (not failed) and the page says the model could not point to a line
+
+### Requirement: Quote support check on request
+
+The system SHALL, when asked for an analysis group, ask a model in batches whether each found quote supports its item, store `support` with verdict `supports`, `partly`, `no` or `unchecked` and a short reason on each item, and show only warnings (`partly`, `no`, `unchecked`) next to the quote; a `supports` verdict SHALL NOT be shown as approval.
+
+#### Scenario: Contradicting quote
+
+- **GIVEN** a notes bullet "the release moved to Friday whose quote says it stays on Monday
+- **WHEN** the support check runs and the model answers `no`
+- **THEN** the item is stored with `support.verdict` `no` and shown greyed with ✕
+
+#### Scenario: Missing pair
+
+- **GIVEN** a batch of 15 pairs
+- **WHEN** the reply covers only 14
+- **THEN** the 15th item is stored `unchecked`
+
+#### Scenario: No warning is not approval
+
+- **GIVEN** every checked quote is judged `supports`
+- **WHEN** the write-up is shown
+- **THEN** no badge appears and the count line says there are no warnings and that this does not mean the quotes are right

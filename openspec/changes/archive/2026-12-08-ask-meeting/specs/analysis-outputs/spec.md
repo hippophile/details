@@ -27,3 +27,9 @@ The system SHALL answer a question about a transcript run by retrieving the best
 - **GIVEN** a transcript run with a finished speaker run where one speaker is named "Anna"
 - **WHEN** a question is asked
 - **THEN** the excerpt lines carry "Anna" and quotes are still located in the transcript
+
+#### Scenario: An answer with nothing to back it
+
+- **GIVEN** the model answers `found: true` without a quote, twice
+- **WHEN** the question is finished
+- **THEN** the answer is not shown, the question is done (not failed) and the page says the model could not point to a line

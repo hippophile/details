@@ -16,6 +16,8 @@ test("not found, waiting and failed each say so in plain words", () => {
   const nf = askView({ status: "done", answer: { found: false, answer: "", quotes: [] } });
   assert.equal(nf.answer, "Not found in this recording.");
   assert.deepEqual(nf.quotes, []);
+  assert.equal(askView({ status: "done", answer: { found: false, unbacked: true, answer: "", quotes: [] } }).answer,
+    "No answer: the model could not point to a line in the recording.");
   assert.equal(askView({ status: "queued", answer: null }).answer, "Waiting to answer...");
   assert.equal(askView({ status: "running", answer: null }).answer, "Looking through the transcript...");
   assert.equal(askView({ status: "failed", error: "boom", answer: null }).answer, "Could not answer: boom");

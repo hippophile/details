@@ -12,6 +12,7 @@ from .quotes import norm
 PREFIX = 5
 K1, B = 1.2, 0.75
 GAP = "\n...\n"
+NO_QUOTE = "quotes: found is true, so copy at least one line from the excerpts that backs the answer"
 SCHEMA = {"type": "object", "properties": {"found": {"type": "boolean"}, "answer": {"type": "string"},
           "quotes": {"type": "array", "items": {"type": "object", "properties": {"quote": {"type": "string"}},
                                                 "required": ["quote"], "additionalProperties": False}}},
@@ -121,5 +122,5 @@ def errors(data):
     errs = [f"{'/'.join(str(p) for p in e.absolute_path) or '(root)'}: {e.message[:200]}"
             for e in list(Draft202012Validator(SCHEMA).iter_errors(data))[:10]]
     if not errs and data["found"] and not any(q["quote"].strip() for q in data["quotes"]):
-        errs = ["quotes: found is true, so copy at least one line from the excerpts that backs the answer"]
+        errs = [NO_QUOTE]
     return errs

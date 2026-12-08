@@ -31,7 +31,6 @@
 .tagpill.seek { cursor:pointer; }
 .unverified { opacity:.55; }
 .sup { font-size:12px; font-style:normal; white-space:nowrap; margin-left:6px; color:var(--muted); }
-.sup.supports { color:var(--good); }
 .sup.partly { color:var(--warn); }
 .sup.no { color:var(--bad); }
 .item .sup, .ck .sup { margin-left:28px; }

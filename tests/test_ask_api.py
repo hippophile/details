@@ -103,6 +103,18 @@ def test_no_matching_words_means_not_found_without_a_model_call(db, db_url, mk_s
     api(db_url, mk_settings, body)
 
 
+def test_an_answer_without_a_quote_twice_is_not_shown_and_does_not_fail(db, db_url, mk_settings):
+    rid, run_id = seed_run(db, mk_settings(db_url), segs=SEGS, language="en")
+
+    async def body(c, fake):
+        assert (await ask(c, run_id, "popups?")).status == 202
+        q = await answered(c, rid)
+        assert q["status"] == "done", q
+        assert q["answer"] == {"found": False, "unbacked": True, "answer": "", "quotes": []}
+        assert len(fake.requests) == 2
+    api(db_url, mk_settings, body, reply={"answer": "Nobody.", "found": True, "quotes": []})
+
+
 def test_a_model_that_never_answers_in_shape_fails_the_question(db, db_url, mk_settings):
     rid, run_id = seed_run(db, mk_settings(db_url), segs=SEGS, language="en")
 

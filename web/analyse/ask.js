@@ -9,6 +9,7 @@
     if (q.status === "queued") return { answer: "Waiting to answer...", quotes: [] };
     if (q.status === "running") return { answer: "Looking through the transcript...", quotes: [] };
     if (q.status !== "done" || !a) return { answer: "Could not answer: " + (q.error || q.status), quotes: [] };
+    if (a.unbacked) return { answer: "No answer: the model could not point to a line in the recording.", quotes: [] };
     if (!a.found) return { answer: "Not found in this recording.", quotes: [] };
     return { answer: a.answer, quotes: (a.quotes || []).map((x) => {
       const at = typeof x.at_ms === "number" ? x.at_ms : null;

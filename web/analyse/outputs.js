@@ -27,9 +27,10 @@
       "Found means the words were said, not that the point is right.";
   }
   // ---- quote-support-check: verdicts are hints from a model; nothing is removed because of one ----------
-  const SUPPORT = { supports: ["✓", "supports", "Quote supports the point"], partly: ["≈", "partly supports", "Quote partly supports the point"],
+  // only warnings are shown: on real meetings the model passed quotes that contradict their point
+  const SUPPORT = { partly: ["≈", "partly supports", "Quote partly supports the point"],
     no: ["✕", "does not support", "Quote does not support the point"], unchecked: ["?", "not checked", "Quote not checked"] };
-  // -> null without a verdict; else { cls, glyph, words, title, sr } (sr = the reason, for screen readers)
+  // -> null without a warning; else { cls, glyph, words, title, sr } (sr = the reason, for screen readers)
   function supportBadge(it) {
     const s = it && it.support, v = s && SUPPORT[s.verdict];
     if (!v) return null;
@@ -50,8 +51,10 @@
     walk(content);
     const checked = n.supports + n.partly + n.no;
     if (!checked && !n.unchecked) return "";
-    return `Checked ${checked}: ${n.supports} support, ${n.partly} partly, ${n.no} do not${n.no ? " (greyed out)" : ""}.` +
-      (n.unchecked ? ` ${n.unchecked} could not be checked.` : "") + " The check is done by a model and can be wrong; nothing was removed.";
+    const warned = [n.no ? `${n.no} ${n.no === 1 ? "does not support its point" : "do not support their point"} (greyed out)` : "",
+      n.partly ? `${n.partly} only partly` : ""].filter(Boolean).join(", ");
+    return `Checked ${checked}: ${warned || "no warnings"}.` + (n.unchecked ? ` ${n.unchecked} could not be checked.` : "") +
+      " No warning does not mean the quote is right: the check is done by a model. Nothing was removed.";
   }
   // job to retry for a kind: only a failed one (the job runner refuses the rest)
   function retryJob(kd, g) { return kd && kd.status === "failed" && g && g.job_id ? g.job_id : null; }
@@ -445,7 +448,7 @@
       if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
       if (x.mark !== null) li.appendChild(feedbackButtons(li, outputId, x));
       if (x.quote && x.quote.quote) li.appendChild(quoteNode(x.quote));
-      if (x.support) li.appendChild(supportNode(x));
+      if (supportBadge(x)) li.appendChild(supportNode(x));
       if (x.sub.length) li.appendChild(briefList(x.sub, null, outputId));
       ul.appendChild(li);
     }
@@ -497,7 +500,7 @@
     const meta = itemMeta(it);
     if (meta) li.appendChild(el("span", { className: "meta" }, "  " + meta));
     if (it.quote) li.appendChild(quoteNode(it));
-    if (it.support) li.appendChild(supportNode(it));
+    if (supportBadge(it)) li.appendChild(supportNode(it));
     return li;
   }
   function quoteNode(it) {
@@ -527,7 +530,7 @@
         li.onclick = () => seekTo($("player"), t.at_ms);
         li.onkeydown = (ev) => { if (isActivateKey(ev)) { ev.preventDefault(); seekTo($("player"), t.at_ms); } };
       }
-      if (t.support) li.appendChild(supportNode(t));
+      if (supportBadge(t)) li.appendChild(supportNode(t));
       ul.appendChild(li);
     }
     return ul;
@@ -543,7 +546,7 @@
       const meta = itemMeta(it);
       if (meta) li.appendChild(el("span", { className: "meta" }, meta));
       if (it.quote) li.appendChild(quoteNode(it));
-      if (it.support) li.appendChild(supportNode(it));
+      if (supportBadge(it)) li.appendChild(supportNode(it));
       ul.appendChild(li);
     });
     return ul;
