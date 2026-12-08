@@ -65,6 +65,7 @@ max_tokens_checklist = 1500
 max_tokens_tags = 400
 max_tokens_brief = 3000
 max_tokens_brief_link = 800       # the small call that links decisions (no transcript in it)
+max_tokens_support = 1200         # one "Check quotes" batch: 15 verdicts with short reasons
 stream = true                     # DETAILS_LLM_STREAM: replies are streamed so the page shows them as they are written
 stream_idle_timeout_s = 60        # a streamed call fails after this long without any bytes (replaces timeout_s for it)
 
@@ -80,6 +81,12 @@ llm_timeout_s = 90                # one notes call (and one model load)
 stt_timeout_s = 30                # one speech reply (after the worker said ready)
 stt_load_timeout_s = 120          # cold start of the speech worker
 vocab_hint = false                # send [stt] vocab_hint to Whisper
+
+[ask]                             # one question about one transcript (DETAILS_ASK_<KEY>)
+window_s = 60                     # transcript pieces of about this length, half overlapping
+top_k = 6                         # best pieces sent to the model
+max_chars = 12000                 # upper size of the excerpts in one question
+max_tokens = 700
 
 [diarization]                     # Who talked (DETAILS_DIARIZATION_<KEY>); the Hugging Face token is HF_TOKEN in .env, never here
 model = "community-1"             # models.toml [diar.<id>]

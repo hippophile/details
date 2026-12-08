@@ -21,7 +21,7 @@ def test_only_two_tables_added(db):
     names = {r[0] for r in db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'")}
     assert {"script", "recording"} <= names and names <= {"schema_migration", "script", "recording", "job", "stt_run", "transcript_segment",
                                                                      "prompt_template", "analysis_run", "output", "comparison", "comparison_item",
-                                                                     "eval_result", "diarization_run", "diar_turn", "speaker_name"}
+                                                                     "eval_result", "diarization_run", "diar_turn", "speaker_name", "question"}
 
 
 def test_slug_unique(db):

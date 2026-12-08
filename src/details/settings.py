@@ -103,6 +103,7 @@ class Llm:
     stream: bool                  # show the reply token by token (LM Studio streaming); validation still runs at the end
     stream_idle_timeout_s: float  # a streamed call fails after this long without bytes (the reply may take long)
     temperature: float = 0.1      # sampling temperature for every AI call (0 = most repeatable)
+    max_tokens_support: int = 1200    # one quote-support-check batch (15 verdicts with short reasons)
 
     def max_tokens(self, kind):
         return getattr(self, f"max_tokens_{kind}")
@@ -161,6 +162,15 @@ def csv(value):
 
 
 @dataclass(frozen=True)
+class Ask:
+    """ask-meeting: how much of the transcript one question may send to the model."""
+    window_s: int = 60
+    top_k: int = 6
+    max_chars: int = 12000
+    max_tokens: int = 700
+
+
+@dataclass(frozen=True)
 class Settings:
     server: Server
     paths: Paths
@@ -172,10 +182,17 @@ class Settings:
     runner: Runner
     stt: Stt
     llm: Llm
+    ask: Ask
     live: Live
     diarization: Diarization
     pipeline: Pipeline
     import_: Import   # config section [import]; trailing underscore because `import` is a keyword
+
+
+def _v_ask(s):
+    for k in ("window_s", "top_k", "max_chars", "max_tokens"):
+        if getattr(s, k) < 1:
+            raise ValueError(f"ask.{k}: must be >= 1")
 
 
 def _v_server(s):
@@ -295,7 +312,8 @@ def _v_stt(s):
 
 def _v_llm(s):
     for k in ("single_pass_max_tokens", "chunk_tokens", "max_tokens_debrief", "max_tokens_notes",
-              "max_tokens_checklist", "max_tokens_tags", "max_tokens_brief", "max_tokens_brief_link"):
+              "max_tokens_checklist", "max_tokens_tags", "max_tokens_brief", "max_tokens_brief_link",
+              "max_tokens_support"):
         if getattr(s, k) < 1:
             raise ValueError(f"llm.{k}: must be >= 1")
     if s.chunk_overlap_tokens < 0:
@@ -315,7 +333,7 @@ SECTIONS = {"server": (Server, _v_server), "paths": (Paths, _v_paths),
             "lmstudio": (LmStudio, _v_lmstudio), "db": (Db, _v_db),
             "record": (Record, _v_record), "trash": (Trash, _v_trash), "import": (Import, _v_import),
             "models": (Models, _v_models), "runner": (Runner, _v_runner),
-            "stt": (Stt, _v_stt), "llm": (Llm, _v_llm), "live": (Live, _v_live),
+            "stt": (Stt, _v_stt), "llm": (Llm, _v_llm), "ask": (Ask, _v_ask), "live": (Live, _v_live),
             "diarization": (Diarization, _v_diarization), "pipeline": (Pipeline, _v_pipeline)}
 DEVICES = ("cpu", "mps")
 # keys that may only come from the environment / .env, never from config.toml: (section, key) -> variable to use

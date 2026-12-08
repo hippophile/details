@@ -42,6 +42,27 @@
           },
           "verified": {
             "type": "boolean"
+          },
+          "support": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "supports",
+                  "partly",
+                  "no",
+                  "unchecked"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "verdict",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

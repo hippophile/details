@@ -6,6 +6,7 @@ from aiohttp import web
 from psycopg_pool import AsyncConnectionPool
 
 from .api.analyses import add_analyses_routes
+from .api.ask import add_ask_routes
 from .api.comparisons import add_comparisons_routes
 from .api.diarization import add_diarization_routes
 from .api.insights import add_insights_routes
@@ -41,7 +42,8 @@ RUNNER = web.AppKey("runner", JobRunner)
 LEASE = web.AppKey("lease", GpuLease)          # the ONE GpuLease: the runner and the live assistant share it
 JOBLOGS = web.AppKey("joblogs", JobLogs)
 STEP_MODULES = ("details.runner.steps_stt", "details.runner.steps_analyse",
-                "details.runner.steps_diar", "details.runner.steps_pipeline")   # owned by stt-runs / llm-outputs / speakers-diarization / one-click-brief
+                "details.runner.steps_diar", "details.runner.steps_pipeline",
+                "details.runner.steps_support", "details.runner.steps_ask")   # owned by stt-runs / llm-outputs / speakers-diarization / one-click-brief / quote-support-check / ask-meeting
 
 
 def check_live_models(settings, registry):
@@ -123,6 +125,7 @@ def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(
     add_stt_runs_routes(app, settings, POOL, registry)
     add_diarization_routes(app, settings, POOL, registry)
     add_analyses_routes(app, settings, POOL, registry)
+    add_ask_routes(app, POOL, registry)
     add_comparisons_routes(app, settings, POOL, registry)
     add_prompts_routes(app, settings, POOL)
     add_pipeline_routes(app, settings, POOL, registry)
@@ -152,8 +155,10 @@ def create_app(settings, *, web_dir=None, migrations_dir=MIGRATIONS_DIR, hooks=(
 
     async def prompts_hook(app):
         from .llm.prompts import sync_prompts
-        from .runner import steps_analyse
+        from .runner import steps_analyse, steps_ask, steps_support
         steps_analyse.bind(app[POOL], memory=memory, settings=settings, hub=hub, lease=lease)
+        steps_support.bind(app[POOL])
+        steps_ask.bind(app[POOL])
         await sync_prompts(app[POOL], settings.paths.prompts_dir)
 
     async def runner_hook(app):

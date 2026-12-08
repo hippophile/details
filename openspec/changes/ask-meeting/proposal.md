@@ -54,3 +54,9 @@ still be wrong even with found quotes.
 - Embeddings / hybrid search stay out until real questions show misses.
 - `ask` jobs do not block "Transcribe + Brief" and are not shown as work on Library rows.
 - Real check: the user's recordings stay out of tests, specs and commits; report hits and misses only.
+
+## Real check 2026-12-08 (partial; change stays open)
+Six questions on one 2 h meeting with gemma-12b. First run: the common-word rule dropped topic words. After the fix:
+4 of 6 right. Misses: an English question whose answer was said in Greek (word search cannot cross languages), and one
+where the right lines were sent and the model said "not found". Three right answers had no quote; the code now rejects
+that and retries. That last version is **not yet run on a real model** (not enough free memory).

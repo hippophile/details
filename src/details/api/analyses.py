@@ -1,11 +1,11 @@
 """Analysis API: POST/GET /api/stt-runs/{id}/analyses, GET /api/analyses/{group_id}, PATCH /api/outputs/{id}/items/{idx}, PATCH /api/outputs/{id}/decisions/{idx},
-Markdown for one output or a whole analysis. One group_id = one Start click."""
+Markdown for one output or a whole analysis, POST /api/analyses/{group_id}/support (quote-support-check). One group_id = one Start click."""
 import datetime, uuid
 
 from aiohttp import web
 from psycopg.types.json import Jsonb
 
-from ..llm import email, markdown, quotes
+from ..llm import email, markdown, quotes, support
 from ..llm.prompts import language_name, latest_templates, versioned_templates
 from ..llm.schemas import KINDS
 from ..services import diarization, library
@@ -138,6 +138,13 @@ async def segments_of(conn, stt_run_id):
     """-> [(start_ms, text)] of a transcript run, in order (plain text, never speaker-labelled lines)."""
     cur = await conn.execute("SELECT start_ms, text FROM transcript_segment WHERE stt_run_id=%s ORDER BY idx", (stt_run_id,))
     return [(r["start_ms"], r["text"]) for r in await cur.fetchall()]
+
+
+async def group_pairs(conn, group_id):
+    """quote-support-check: -> [(output_id, pair)] for every found quote of the group's stored outputs."""
+    cur = await conn.execute("SELECT o.id, o.kind, o.content FROM output o JOIN analysis_run a ON a.id=o.analysis_run_id "
+                             "WHERE a.group_id=%s ORDER BY a.created_at, a.id", (group_id,))
+    return [(r["id"], p) for r in await cur.fetchall() for p in support.pairs(r["kind"], r["content"])]
 
 
 def _assemble(rows, registry, numbers=None):
@@ -357,10 +364,44 @@ def add_analyses_routes(app, settings, pool_key, registry):
         outs = [(k["kind"], k["output"]["content"]) for k in (await located(request, g))["kinds"] if k["output"]]
         return md_response(request, markdown.render_group(outs), f"analysis-{g['group_id'][:8]}.md")
 
+    async def check_support(request):
+        """quote-support-check: enqueue lm_load -> support_check -> lm_unload for one analysis group. -> 202 {job_id}."""
+        g = await group_of(request)
+        if g is None:
+            return err("analysis not found", 404)
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return err("expected a JSON object", 422)
+        if g["status"] in ACTIVE:
+            return err("this analysis is still being written: check its quotes when it is done", 409)
+        model_id = body.get("model_id") or g["model_id"]
+        if not isinstance(model_id, str) or model_id not in registry.llm:
+            return err(f"'{model_id}' is not an LLM model" if isinstance(model_id, str) and model_id in registry.stt
+                       else f"unknown model_id '{model_id}'", 422)
+        async with pool(request).connection() as c:
+            if await (await c.execute("SELECT 1 FROM job WHERE kind='support' AND params->>'group_id'=%s "
+                                      "AND status IN ('queued', 'running', 'cancelling') LIMIT 1", (g["group_id"],))).fetchone():
+                return err("the quotes of this analysis are already being checked", 409)
+            if not await group_pairs(c, g["group_id"]):
+                return err("this analysis has no found quotes to check", 422)
+            rec = await (await c.execute("SELECT recording_id FROM stt_run WHERE id=%s", (g["stt_run_id"],))).fetchone()
+        try:
+            job_id = await request.app[JOBS].enqueue("support", str(rec["recording_id"]), [
+                {"name": "lm_load", "params": {"model_id": model_id}},
+                {"name": "support_check", "params": {"group_id": g["group_id"]}}, "lm_unload"],
+                {"group_id": g["group_id"], "model_id": model_id})
+        except JobError as e:
+            return err(str(e), 422)
+        return web.json_response({"job_id": job_id}, status=202)
+
     app.router.add_post("/api/stt-runs/{id}/analyses", start)
     app.router.add_get("/api/stt-runs/{id}/analyses", list_)
     app.router.add_get("/api/analyses/{group_id}", get_)
     app.router.add_get("/api/analyses/{group_id}/markdown", group_md)
+    app.router.add_post("/api/analyses/{group_id}/support", check_support)
     app.router.add_patch("/api/outputs/{id}/items/{idx}", patch_item)
     app.router.add_patch("/api/outputs/{id}/decisions/{idx}", patch_decision)
     app.router.add_get("/api/outputs/{id}/markdown", output_md)

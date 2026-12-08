@@ -51,3 +51,8 @@ The checker is the same kind of small local model: it can be wrong too. It reduc
   and the page text says the check itself can be wrong.
 - Real check: before trusting it, compare at least 10 verdicts on a real analysis with a hand reading and report the
   agreement; real quotes stay out of tests, specs and commits.
+
+## Real check 2026-12-08: the expected result was NOT met (change stays open)
+29 quotes of one old analysis. krikri-8b: 10 supports, 9 partly, 10 no (59 s). gemma-12b: 14, 2, 13 (95 s). The known
+contradicting pair got `partly` from krikri-8b and `supports` from gemma-12b, never `no`. Hand reading of 10 krikri
+verdicts: 6 agree. The mechanics work; the judgement is not reliable enough to trust a "supports".

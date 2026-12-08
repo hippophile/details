@@ -1,6 +1,7 @@
 """Markdown rendered from stored JSON only (deterministic; never parsed from model text). Checklist state is read at
 render time: `- [x]` / `- [ ]`. Item text is collapsed to one line so model text cannot add structure.
-An item with a quote is followed by `  > “quote” [mm:ss]` (time only when the content was located: quotes.locate)."""
+An item with a quote is followed by `  > “quote” [mm:ss]` (time only when the content was located: quotes.locate).
+A quote the support check judged `no` (quote-support-check) adds "quote does not support this" to the item line."""
 from .schemas import KINDS
 
 
@@ -12,7 +13,13 @@ def _meta(item, *keys):
     parts = [f"{k}: {_one(item[k])}" for k in keys if item.get(k)]
     if item.get("verified") is False:
         parts.append("quote not found")
+    if _unsupported(item):
+        parts.append("quote does not support this")
     return f" ({', '.join(parts)})" if parts else ""
+
+
+def _unsupported(item):
+    return isinstance(item.get("support"), dict) and item["support"].get("verdict") == "no"
 
 
 def _clock(ms):
@@ -76,7 +83,7 @@ def _brief_lines(c):
                           ("To do", _tasks(c["action_items"]) or ["Nothing to do."]),
                           ("Open questions", _bullets(c["open_questions"]) or ["No open questions."]),
                           ("Chapters", [f"- {'[' + _clock(i['at_ms']) + '] ' if isinstance(i.get('at_ms'), (int, float)) else ''}"
-                                        f"{_one(i['title'])}" for i in c["chapters"]] or ["No chapters."])):
+                                        f"{_one(i['title'])}{' (quote does not support this)' if _unsupported(i) else ''}" for i in c["chapters"]] or ["No chapters."])):
         lines += ["", f"## {heading}", ""] + body
     return lines
 

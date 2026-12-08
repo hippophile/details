@@ -26,6 +26,33 @@
     return `${v} ${v === 1 ? "quote" : "quotes"} found in the transcript, ${u} not found${u ? " (greyed out)" : ""}. ` +
       "Found means the words were said, not that the point is right.";
   }
+  // ---- quote-support-check: verdicts are hints from a model; nothing is removed because of one ----------
+  const SUPPORT = { supports: ["✓", "supports", "Quote supports the point"], partly: ["≈", "partly supports", "Quote partly supports the point"],
+    no: ["✕", "does not support", "Quote does not support the point"], unchecked: ["?", "not checked", "Quote not checked"] };
+  // -> null without a verdict; else { cls, glyph, words, title, sr } (sr = the reason, for screen readers)
+  function supportBadge(it) {
+    const s = it && it.support, v = s && SUPPORT[s.verdict];
+    if (!v) return null;
+    const why = s.reason ? ": " + s.reason : "";
+    return { cls: "sup " + s.verdict, glyph: v[0], words: v[1], title: v[2] + why, sr: why };
+  }
+  // greyed like an unfound quote: the quote was not found, or the check says it does not support the item
+  function greyed(it) { return !!it && (it.verified === false || !!(it.support && it.support.verdict === "no")); }
+  function supportLine(content) {
+    const n = { supports: 0, partly: 0, no: 0, unchecked: 0 };
+    const walk = (x) => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === "object") {
+        if (x.support && x.support.verdict in n) n[x.support.verdict]++;
+        Object.values(x).forEach(walk);
+      }
+    };
+    walk(content);
+    const checked = n.supports + n.partly + n.no;
+    if (!checked && !n.unchecked) return "";
+    return `Checked ${checked}: ${n.supports} support, ${n.partly} partly, ${n.no} do not${n.no ? " (greyed out)" : ""}.` +
+      (n.unchecked ? ` ${n.unchecked} could not be checked.` : "") + " The check is done by a model and can be wrong; nothing was removed.";
+  }
   // job to retry for a kind: only a failed one (the job runner refuses the rest)
   function retryJob(kd, g) { return kd && kd.status === "failed" && g && g.job_id ? g.job_id : null; }
   function groupLabel(g) { return `Analysis #${g.n} · ${g.model_label} · ${g.wall_ms ? "took " + fmtWall(g.wall_ms) : g.status}`; }
@@ -54,20 +81,23 @@
   function briefView(c) {
     const decisions = c.decisions || [], byId = Object.fromEntries(decisions.filter((d) => d.id).map((d) => [d.id, d]));
     const mk = (text, o) => Object.assign({ text, meta: "", quote: null, jump: null, after: false, unverified: false, sub: [],
-      tick: null, done: false, mark: null, feedback: null, wrong: false }, o);
+      tick: null, done: false, mark: null, feedback: null, wrong: false, support: null }, o);
     const changed = (d) => mk("changed from: " + d.text, { jump: typeof d.at_ms === "number" ? d.at_ms : null, after: true,
       sub: (d.replaces || []).filter((r) => byId[r]).map((r) => changed(byId[r])) });
-    const decided = decisions.map((d, i) => [d, i]).filter(([d]) => d.status !== "replaced").map(([d, i]) => mk("✓ " + d.text, { quote: d, unverified: d.verified === false,
+    const decided = decisions.map((d, i) => [d, i]).filter(([d]) => d.status !== "replaced").map(([d, i]) => mk("✓ " + d.text, { quote: d, unverified: greyed(d), support: d.support || null,
       mark: i, feedback: d.feedback || null, wrong: d.feedback === "wrong",
       sub: (d.replaces || []).filter((r) => byId[r]).map((r) => changed(byId[r])) }));
     const disagreed = (c.disagreements || []).map((x) => {
       const by = byId[x.settled_by];
       return mk(`⚡ ${x.topic} — ${by ? "settled by: " + by.text : "still open"}`,
-        { sub: x.positions.map((p) => mk(`${p.who || "Unknown speaker"}: ${p.stance}`, { quote: p, unverified: p.verified === false })) });
+        { sub: x.positions.map((p) => mk(`${p.who || "Unknown speaker"}: ${p.stance}`, { quote: p, unverified: greyed(p), support: p.support || null })) });
     });
-    const todo = (c.action_items || []).map((a, i) => mk(a.text, { meta: itemMeta(a), quote: a, unverified: a.verified === false, tick: i, done: !!a.done }));
-    const questions = (c.open_questions || []).map((q) => mk("? " + q.text, { quote: q, unverified: q.verified === false }));
-    const chapters = (c.chapters || []).map((h) => typeof h.at_ms === "number" ? mk(`${fmtClock(h.at_ms)} ${h.title}`, { jump: h.at_ms }) : mk(h.title));
+    const todo = (c.action_items || []).map((a, i) => mk(a.text, { meta: itemMeta(a), quote: a, unverified: greyed(a), support: a.support || null, tick: i, done: !!a.done }));
+    const questions = (c.open_questions || []).map((q) => mk("? " + q.text, { quote: q, unverified: greyed(q), support: q.support || null }));
+    const chapters = (c.chapters || []).map((h) => {
+      const o = { support: h.support || null, unverified: !!(h.support && h.support.verdict === "no") };
+      return typeof h.at_ms === "number" ? mk(`${fmtClock(h.at_ms)} ${h.title}`, Object.assign(o, { jump: h.at_ms })) : mk(h.title, o);
+    });
     const sections = [{ key: "decided", heading: "Decided", empty: "Nothing was decided.", items: decided },
       { key: "disagreed", heading: "Disagreed", empty: "No disagreements.", items: disagreed },
       { key: "todo", heading: "To do", empty: "Nothing to do.", items: todo },
@@ -124,7 +154,7 @@
     }
     return true;
   }
-  const exported = { renderCarry, carryView, carryHref, canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
+  const exported = { supportBadge, greyed, supportLine, renderCarry, carryView, carryHref, canStart, modelLabel, itemMeta, footer, groupLabel, pickerKinds, promptVersionsBody, promptsText, quoteLabel, countsLine, retryJob, briefView, tabKinds, nextFeedback, emailUrl };
   if (typeof module !== "undefined" && module.exports) { module.exports = exported; return; }
 
   // ---- page ---------------------------------------------------------------------------------------------
@@ -133,6 +163,7 @@
   const TITLES = { brief: "Brief", debrief: "Debrief", notes: "Notes", checklist: "Checklist", tags: "Tags" };
   let models = [], doneRuns = [], source = "", watching = null, shown = null, tab = null;
   let versions = {};            // {kind: [version numbers]}; a version select shows only for kinds with more than one
+  let checking = null;          // job id of the running quote check (quote-support-check)
 
   async function loadVersions() {
     try {
@@ -304,8 +335,37 @@
     for (const row of document.querySelectorAll(".analysis")) row.classList.remove("sel");
     $("aiInspect").disabled = !kd || !kd.run_id;
     $("aiInspect").onclick = () => window.Insights && window.Insights.inspect(kd.run_id);
+    $("aiSupport").disabled = !!checking || ["queued", "running"].includes(g.status) || !g.kinds.some((x) => x.output && hasFound(x.output.content));
+    $("aiSupport").onclick = () => checkQuotes(g.group_id);
     $("aiLog").disabled = !g.job_id;
     $("aiLog").onclick = () => window.Insights && window.Insights.attach($("aiInsightsHost"), g.job_id, { finished: !["queued", "running"].includes(g.status) });
+  }
+
+  function hasFound(x) {
+    if (Array.isArray(x)) return x.some(hasFound);
+    return !!x && typeof x === "object" && ((x.verified === true && !!x.quote) || Object.values(x).some(hasFound));
+  }
+  // "Check quotes": one support job for the shown analysis, polled until it ends, then the write-up is shown again
+  async function checkQuotes(groupId) {
+    $("aiSupport").disabled = true;
+    let r;
+    try { r = await api(`/api/analyses/${groupId}/support`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); }
+    catch (e) { msg("Could not check the quotes: " + e.message, true); $("aiSupport").disabled = false; return; }
+    checking = r.job_id;
+    msg("Checking quotes: waiting in the queue");
+    const timer = setInterval(async () => {
+      let j;
+      try { j = await api(`/api/jobs/${r.job_id}`); } catch (e) { return; }
+      if (!["done", "failed", "cancelled"].includes(j.status)) {
+        msg(j.status === "queued" ? "Checking quotes: waiting in the queue" : "Checking quotes: " + (j.message || j.step || j.status));
+        return;
+      }
+      clearInterval(timer);
+      checking = null;
+      if (j.status === "done") msg("Quotes checked. The check is done by a model and can be wrong: play a quote to be sure.");
+      else msg(`Quote check ${j.status}${j.error ? ": " + j.error : ""}`, true);
+      if (shown) await show(shown);
+    }, 1500);
   }
 
   function renderKind(panel, kd, g) {
@@ -334,6 +394,7 @@
     }
     const c = kd.output.content;
     if (countsLine(kd)) panel.appendChild(el("div", { className: "meta" }, countsLine(kd)));
+    if (supportLine(c)) panel.appendChild(el("div", { className: "meta" }, supportLine(c)));
     if (kd.kind === "brief") briefPanel(panel, c, kd.output.id);
     else if (kd.kind === "checklist") { panel.appendChild(el("h3", null, c.title)); panel.appendChild(checklist(kd.output.id, c.items)); }
     else if (kd.kind === "tags") panel.appendChild(tagPills(c.tags));
@@ -384,6 +445,7 @@
       if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
       if (x.mark !== null) li.appendChild(feedbackButtons(li, outputId, x));
       if (x.quote && x.quote.quote) li.appendChild(quoteNode(x.quote));
+      if (x.support) li.appendChild(supportNode(x));
       if (x.sub.length) li.appendChild(briefList(x.sub, null, outputId));
       ul.appendChild(li);
     }
@@ -430,11 +492,12 @@
     return box;
   }
   function itemNode(it, tag) {
-    const li = el(tag || "li", { className: "item" + (it.verified === false ? " unverified" : "") });
+    const li = el(tag || "li", { className: "item" + (greyed(it) ? " unverified" : "") });
     li.appendChild(el("span", null, it.text));
     const meta = itemMeta(it);
     if (meta) li.appendChild(el("span", { className: "meta" }, "  " + meta));
     if (it.quote) li.appendChild(quoteNode(it));
+    if (it.support) li.appendChild(supportNode(it));
     return li;
   }
   function quoteNode(it) {
@@ -443,11 +506,19 @@
     b.onclick = () => seekTo($("player"), it.at_ms);
     return b;
   }
+  // small verdict badge next to a quote: glyph + words visible, the reason in the title and for screen readers
+  function supportNode(it) {
+    const b = supportBadge(it);
+    if (!b) return document.createTextNode("");
+    const s = el("span", { className: b.cls, title: b.title }, `${b.glyph} ${b.words}`);
+    if (b.sr) s.appendChild(el("span", { className: "sr" }, b.sr));
+    return s;
+  }
   function bullets(items) { const ul = el("ul"); for (const it of items) ul.appendChild(itemNode(it)); return ul; }
   function tagPills(tags) {
     const ul = el("ul", { className: "tagpills" });
     for (const t of tags) {
-      const li = el("li", { className: "tagpill" + (t.verified === false ? " unverified" : ""), title: t.quote || "" }, t.name);
+      const li = el("li", { className: "tagpill" + (greyed(t) ? " unverified" : ""), title: t.quote || "" }, t.name);
       if (typeof t.at_ms === "number") {
         li.classList.add("seek");
         li.tabIndex = 0;
@@ -456,6 +527,7 @@
         li.onclick = () => seekTo($("player"), t.at_ms);
         li.onkeydown = (ev) => { if (isActivateKey(ev)) { ev.preventDefault(); seekTo($("player"), t.at_ms); } };
       }
+      if (t.support) li.appendChild(supportNode(t));
       ul.appendChild(li);
     }
     return ul;
@@ -463,7 +535,7 @@
   function checklist(outputId, items) {
     const ul = el("ul", { className: "ckl" });
     items.forEach((it, i) => {
-      const li = el("li", { className: "ck" + (it.verified === false ? " unverified" : "") });
+      const li = el("li", { className: "ck" + (greyed(it) ? " unverified" : "") });
       const box = tickBox(outputId, i, it.done);
       const lab = el("label", null, it.text);
       lab.htmlFor = box.id;
@@ -471,6 +543,7 @@
       const meta = itemMeta(it);
       if (meta) li.appendChild(el("span", { className: "meta" }, meta));
       if (it.quote) li.appendChild(quoteNode(it));
+      if (it.support) li.appendChild(supportNode(it));
       ul.appendChild(li);
     });
     return ul;

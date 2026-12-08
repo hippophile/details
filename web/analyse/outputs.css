@@ -30,6 +30,13 @@
 .quote-play:focus-visible, .tagpill.seek:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .tagpill.seek { cursor:pointer; }
 .unverified { opacity:.55; }
+.sup { font-size:12px; font-style:normal; white-space:nowrap; margin-left:6px; color:var(--muted); }
+.sup.supports { color:var(--good); }
+.sup.partly { color:var(--warn); }
+.sup.no { color:var(--bad); }
+.item .sup, .ck .sup { margin-left:28px; }
+.tagpill .sup { margin-left:6px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
 .unverified .tag-unv, .tag-unv { color:var(--warn); font-style:normal; font-weight:600; }
 .sev { font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); margin-right:6px; }
 .sev.high { color:var(--bad); border-color:var(--bad); }
@@ -46,3 +53,11 @@ pre.rawtext { white-space:pre-wrap; background:var(--bg); border:1px solid var(-
 .chips .pv-select { align-self:center; font-size:13px; padding:4px 6px; margin-left:-4px; }
 .pv-used { font-size:12px; }
 .pane-head .prompt-line { font-weight:600; color:var(--fg); }
+
+/* ask-meeting */
+#askForm input[type=text] { flex:1 1 220px; min-width:0; }
+#askForm select { max-width:100%; }
+.asked { margin-top:12px; }
+.asked summary { cursor:pointer; }
+.asked p { margin:8px 0; }
+.asked-quote { margin:4px 0; font-size:14px; overflow-wrap:anywhere; }

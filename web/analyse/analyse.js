@@ -199,6 +199,7 @@
     selected = r;
     if (window.Speakers) window.Speakers.transcriptChanged(r);     // the turns list of the speaker card reads this transcript
     if (window.Outputs) window.Outputs.pick(r);
+    if (window.Ask) window.Ask.pick(r);
     for (const li of $("runs").children) li.classList.remove("sel");
     await loadRuns_mark(r);
     const box = $("transcript");
