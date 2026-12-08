@@ -125,7 +125,7 @@ The system SHALL write outputs in the transcript's language by default and in En
 - **THEN** `{{language}}` is `English`
 
 ### Requirement: Analysis API
-The system SHALL expose `POST /api/stt-runs/{id}/analyses`, `GET /api/stt-runs/{id}/analyses` and `GET /api/analyses/{group_id}`, SHALL group the per-kind runs of one request under one `group_id`, and SHALL record model id, params, rendered prompt, timings and token counts per run.
+The system SHALL expose `POST /api/stt-runs/{id}/analyses`, `GET /api/stt-runs/{id}/analyses` and `GET /api/analyses/{group_id}`, SHALL group the per-kind runs of one request under one `group_id`, SHALL record model id, params, rendered prompt, timings and token counts per run, and SHALL accept an optional `diarization_run_id` (capability `speakers-diarization`) that is stored on each run and returned as `diarization_run_id` in the group.
 
 #### Scenario: Start an analysis
 - **GIVEN** a done STT run and an available LLM model
@@ -148,6 +148,11 @@ The system SHALL expose `POST /api/stt-runs/{id}/analyses`, `GET /api/stt-runs/{
 - **GIVEN** a valid request
 - **WHEN** the job is enqueued
 - **THEN** its steps are `lm_load` with the `model_id`, `analyse`, `lm_unload` in that order
+
+#### Scenario: Diarization id returned
+- **GIVEN** a request that carries a valid `diarization_run_id`
+- **WHEN** `GET /api/analyses/{group_id}` is requested
+- **THEN** the group has that `diarization_run_id`
 
 ### Requirement: Terminal finalizer
 The system SHALL register `@steps.on_terminal("analyse")` so that a job ending cancelled or failed, including one still queued, sets its unfinished `analysis_run` rows to `cancelled` or `failed`.

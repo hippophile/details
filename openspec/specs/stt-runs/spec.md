@@ -128,7 +128,7 @@ The system SHALL replace a `?` that directly follows a Greek letter with `;` in 
 - **THEN** the segment text is `Is it ready?`
 
 ### Requirement: STT run API
-The system SHALL expose `POST /api/recordings/{id}/stt-runs`, `GET /api/recordings/{id}/stt-runs`, `GET /api/stt-runs/{id}`, `GET /api/stt-runs/{id}/segments` and `DELETE /api/stt-runs/{id}`, where POST validates the model, inserts a `queued` row, enqueues the job and returns 202 with `stt_run_id` and `job_id`.
+The system SHALL expose `POST /api/recordings/{id}/stt-runs`, `GET /api/recordings/{id}/stt-runs`, `GET /api/stt-runs/{id}`, `GET /api/stt-runs/{id}/segments` and `DELETE /api/stt-runs/{id}`, where POST validates the model, inserts a `queued` row, enqueues the job and returns 202 with `stt_run_id` and `job_id`, and where `GET /api/stt-runs/{id}/segments` accepts an optional `diarization_run_id` that adds speaker fields as defined in the capability `speakers-diarization`.
 
 #### Scenario: Start a run
 - **GIVEN** a recording and an available STT model
@@ -148,10 +148,15 @@ The system SHALL expose `POST /api/recordings/{id}/stt-runs`, `GET /api/recordin
 - **THEN** the response is 409 with the reason
 
 #### Scenario: Delete a running or queued run
-- **GIVEN** a run with status `running` or `queued`
+- **GIVEN** a run with status `queued` or `running`
 - **WHEN** the client sends DELETE
 - **THEN** the response is 409
 - **AND** the run still exists
+
+#### Scenario: Segments without the parameter are unchanged
+- **GIVEN** a done run with segments
+- **WHEN** the client requests `GET /api/stt-runs/{id}/segments`
+- **THEN** each row has exactly the keys `idx, start_ms, end_ms, text, avg_logprob, no_speech_prob`
 
 ### Requirement: Run timing and labels
 The system SHALL record `wall_ms`, `audio_ms` and `rtf` (audio seconds divided by wall seconds) on completion and SHALL return a display label per run containing the model label, wall time and RTF.

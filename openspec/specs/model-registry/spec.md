@@ -6,12 +6,12 @@ Describe every speech and AI model in models.toml, so adding a model is configur
 ## Requirements
 
 ### Requirement: Config-driven model registry
-The system SHALL load all speech and LLM models from `models.toml`, shipping exactly the entries `whisper-turbo` and `whisper-large` (engine `mlx_whisper`) and `gemma-cheap` and `gemma-nice` (engine `lmstudio`), and SHALL contain no model identifiers in code or page JavaScript.
+The system SHALL load all speech, LLM and diarization models from `models.toml`, shipping exactly the entries `whisper-turbo` and `whisper-large` (engine `mlx_whisper`), `gemma-cheap` and `gemma-nice` (engine `lmstudio`) and `community-1` (kind `diar`, engine `pyannote`), and SHALL contain no model identifiers in code or page JavaScript.
 
 #### Scenario: Shipped entries load
 - **GIVEN** the repository `models.toml`
 - **WHEN** the registry loads
-- **THEN** it exposes STT ids `whisper-turbo`, `whisper-large` and LLM ids `gemma-cheap`, `gemma-nice`
+- **THEN** it exposes STT ids `whisper-turbo`, `whisper-large`, LLM ids `gemma-cheap`, `gemma-nice` and diarization id `community-1`
 - **AND** `gemma-cheap` has role `cheap` and `gemma-nice` has role `nice`
 
 #### Scenario: New model is one block
@@ -20,7 +20,7 @@ The system SHALL load all speech and LLM models from `models.toml`, shipping exa
 - **THEN** `test-model` is listed with no code change
 
 #### Scenario: Unknown engine id
-- **GIVEN** an STT entry with `engine = "whisperx"` or an LLM entry with `engine = "mlx_whisper"`
+- **GIVEN** an STT entry with `engine = "whisperx"`, an LLM entry with `engine = "mlx_whisper"` or a diar entry with `engine = "lmstudio"`
 - **WHEN** the registry loads
 - **THEN** loading fails with a message naming the entry and the allowed engine ids
 
@@ -30,7 +30,7 @@ The system SHALL load all speech and LLM models from `models.toml`, shipping exa
 - **THEN** loading fails with an error naming that entry
 
 ### Requirement: Models API with installed check
-The system SHALL expose `GET /api/models` returning `{stt, llm, lmstudio:{reachable}}` with every entry carrying `id`, `kind`, `label`, `engine`, `role`, `needs_gb`, `installed` and optional `unavailable_reason` and `hint`, accepting `?kind=stt|llm` for a flat list, where STT `installed` means weights exist in the Hugging Face cache and LLM `installed` means the model key is downloaded in LM Studio, using `settings.lmstudio.url`.
+The system SHALL expose `GET /api/models` returning `{stt, llm, diar, lmstudio:{reachable}}` with every entry carrying `id`, `kind`, `label`, `engine`, `role`, `needs_gb`, `installed` and optional `unavailable_reason` and `hint`, accepting `?kind=stt|llm|diar` for a flat list, where STT `installed` means weights exist in the Hugging Face cache, LLM `installed` means the model key is downloaded in LM Studio, using `settings.lmstudio.url`, and diarization `installed` follows the capability `speakers-diarization`.
 
 #### Scenario: Installed and missing
 - **GIVEN** the cache has weights for `whisper-turbo` only
@@ -41,6 +41,12 @@ The system SHALL expose `GET /api/models` returning `{stt, llm, lmstudio:{reacha
 - **GIVEN** the shipped registry
 - **WHEN** a client requests `GET /api/models?kind=llm`
 - **THEN** the response is a flat list of the 2 LLM entries
+
+#### Scenario: Diarization kind filter
+- **GIVEN** the shipped registry
+- **WHEN** a client requests `GET /api/models?kind=diar`
+- **THEN** the response is a flat list with the entry `community-1`
+- **AND** an unknown kind such as `?kind=x` answers 422
 
 #### Scenario: Entry shape
 - **GIVEN** the shipped registry

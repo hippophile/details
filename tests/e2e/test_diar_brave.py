@@ -66,7 +66,7 @@ def test_bars_click_to_seek_chips_rename_and_reload(db, db_url, mk_settings, tmp
             # name + percent + talk time are all text (colour is never the only cue)
             assert "Speaker 1" in first and "36%" in first and "00:25" in first
             assert page.is_visible("#spkWarn1") and page.is_visible("#spkWarn2") and page.is_visible("#spkGpuHint")
-            assert "Speaker labels are a guess. Check before sharing." in page.inner_text("#spkWarn1")
+            assert "Speaker labels are a guess. Names can be wrong when people talk over each other. Check before sharing." in page.inner_text("#spkWarn1")
             page.wait_for_selector("#transcript .seg .spk-chip", timeout=20000)
             chips = page.locator("#transcript .seg .spk-chip").all_inner_texts()
             assert chips == ["Speaker 1", "Speaker 1", "Speaker 2", "Speaker 2", "Speaker 3", "Speaker 3", "Speaker 1"]

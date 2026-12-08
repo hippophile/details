@@ -146,3 +146,10 @@ The `diarize` step releases only `details-*` models. A model the user loaded in 
 
 ## Whole-segment attribution
 One STT segment (often 5 to 30 s) gets one speaker, the one with the largest overlap. Talk-time % comes from the turns and counts the minority speaker's seconds, so the labelled text can attribute those seconds to the other person. This is shown on the card. Splitting at turn boundaries would need word times, which no current engine gives.
+
+## By-ear check 2026-12-08 (known limit)
+One 15-minute recording of two people with similar voices who often talk over each other, speaker count given as 2.
+The owner listened to 10 pieces of 2 to 8 s, all labelled as the same speaker: **3 held one person, 7 held both**.
+This is not a diarization error rate: no hand-noted turns, one recording, one label sampled. The app keeps one speaker
+at any moment (`normalise_turns` clamps overlaps), so overlapped speech gets one name. Calmer meetings are untested.
+Owner decision: no more work now; say so next to the labels.

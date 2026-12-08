@@ -35,7 +35,7 @@ def test_page_has_the_card_ids_keeps_the_old_ones_and_loads_the_assets(mk_settin
 def test_both_warning_lines_the_gpu_hint_and_the_select_label_are_on_the_page(mk_settings):
     html, = fetch(mk_settings, "/analyse")
     text = re.sub(r"\s+", " ", html)
-    assert "Speaker labels are a guess. Check before sharing." in text
+    assert "Speaker labels are a guess. Names can be wrong when people talk over each other. Check before sharing." in text
     assert "each transcript line gets one speaker" in text.lower() and "talk-time percentages" in text
     assert "Live assist on the Record page waits while speakers are being detected." in text
     assert "Who talked" in text and "Speaker labels" in text and "Detect speakers" in text

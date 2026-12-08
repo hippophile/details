@@ -489,7 +489,7 @@ The system SHALL show a "Who talked" card on `/analyse?rec=<id>` that starts a r
 #### Scenario: Warnings always visible
 - **GIVEN** a done run is shown
 - **WHEN** the card renders
-- **THEN** the text "Speaker labels are a guess. Check before sharing." is visible
+- **THEN** the text "Speaker labels are a guess. Names can be wrong when people talk over each other. Check before sharing." is visible
 - **AND** a second line says each transcript line gets one speaker, so talk-time percentages and the labelled text can differ
 
 #### Scenario: Progress survives reload
