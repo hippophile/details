@@ -1,7 +1,7 @@
 # app-foundation Specification
 
 ## Purpose
-The shared base of detAIls v2: package layout, nested settings from config.toml and env, async PostgreSQL pool and migrations, localhost-only security, page routes and the preserved v1 live page.
+The shared base of detAIls v2: package layout, nested settings from config.toml and env, async PostgreSQL pool and migrations, localhost-only security and page routes.
 
 ## Requirements
 
@@ -72,7 +72,7 @@ The system SHALL provide `create_app(settings)` returning an aiohttp application
 - **THEN** they run in that order, after the migration check
 
 ### Requirement: Page routes
-The system SHALL serve `/record`, `/library` and `/analyse` from `web/<x>/index.html` with assets under `/<x>/`, and SHALL NOT expose `*.html` URLs.
+The system SHALL serve `/record`, `/library` and `/analyse` from `web/<x>/index.html` with assets under `/<x>/`, SHALL redirect `/` to `/library`, and SHALL NOT expose `*.html` URLs.
 
 #### Scenario: Pages served
 - **GIVEN** stub `web/<x>/index.html` files
@@ -83,6 +83,11 @@ The system SHALL serve `/record`, `/library` and `/analyse` from `web/<x>/index.
 - **GIVEN** the same stubs
 - **WHEN** a client requests `/record.html`
 - **THEN** the response is 404
+
+#### Scenario: Root opens the Library
+- **GIVEN** the app is running
+- **WHEN** a client requests `GET /` without following redirects
+- **THEN** the response is 302 with `Location: /library`
 
 ### Requirement: Local-only request guard
 The system SHALL reject requests whose `Host` is not localhost, 127.0.0.1 or [::1], and SHALL reject POST, PATCH, DELETE and WebSocket upgrade requests whose `Origin` does not match the request host, with 403.
@@ -98,7 +103,7 @@ The system SHALL reject requests whose `Host` is not localhost, 127.0.0.1 or [::
 - **THEN** the response is 403 and no handler ran
 
 #### Scenario: Cross-origin WebSocket
-- **GIVEN** a WebSocket upgrade to `/ws` with a foreign `Origin`
+- **GIVEN** a WebSocket upgrade to `/api/record/ws` with a foreign `Origin`
 - **WHEN** it reaches the app
 - **THEN** the upgrade is refused with 403
 
@@ -106,19 +111,6 @@ The system SHALL reject requests whose `Host` is not localhost, 127.0.0.1 or [::
 - **GIVEN** a POST with `Origin: http://127.0.0.1:8765` and `Host: 127.0.0.1:8765`
 - **WHEN** it reaches the app
 - **THEN** it is handled normally
-
-### Requirement: v1 live page preserved at /live
-The system SHALL serve the unchanged v1 live page at `/live`, with its `/models` and `/ws` endpoints still working at the root, and SHALL NOT change v1 recording or transcription behaviour.
-
-#### Scenario: Page identical to v1
-- **GIVEN** the app is running
-- **WHEN** a client requests `GET /live`
-- **THEN** the body is byte-identical to the v1 `index.html` file at `web/live-v1/index.html`
-
-#### Scenario: Models endpoint
-- **GIVEN** a fake Hugging Face hub directory containing one `whisper-*` model with weights
-- **WHEN** a client requests `GET /models`
-- **THEN** the response is a JSON list with that model repo name
 
 ### Requirement: Database connection and migrations
 The system SHALL connect to PostgreSQL with psycopg 3 using `DATABASE_URL`, and SHALL apply `db/migrations/NNNN_name.sql` files in numeric order, each in its own transaction, recording each in a `schema_migration` table with its checksum.
