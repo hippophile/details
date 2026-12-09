@@ -59,7 +59,11 @@ def test_css_defines_six_colours_dark_mode_and_the_unknown_class(mk_settings):
     css, = fetch(mk_settings, "/analyse/speakers.css")
     for n in range(0, 7):
         assert f".spk-c{n}" in css, n
-    assert "prefers-color-scheme: dark" in css
+    # the colours moved to tokens in shared.css (ui-v2-time-spine phase 1); dark is the default, light is the media block
+    shared, = fetch(mk_settings, "/shared/shared.css")
+    assert "prefers-color-scheme: light" in shared
+    for n in range(0, 7):
+        assert f"--spk-{n}:" in shared, n
 
 
 def test_analyse_js_exports_the_job_watcher_and_asks_for_labelled_segments(mk_settings):
