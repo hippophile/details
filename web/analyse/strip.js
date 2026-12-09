@@ -100,7 +100,11 @@
   }
   function legendKinds(pins) { const have = new Set((pins || []).map((p) => p.kind)); return ORDER.filter((k) => have.has(k)); }
 
-  const pure = { KINDS, xPct, msAtPct, laneBlocks, neutralLane, chapterTicks, pinsFromContent, askPins, nearestPin, crowd, legendKinds, spkClass };
+  // the fold button: what it says and what screen readers are told; the saved choice is "1" (folded) or anything else (open)
+  function foldView(folded) { return { text: folded ? "Show timeline" : "Hide timeline", expanded: !folded }; }
+  function parseFolded(raw) { return raw === "1"; }
+
+  const pure = { foldView, parseFolded, KINDS, xPct, msAtPct, laneBlocks, neutralLane, chapterTicks, pinsFromContent, askPins, nearestPin, crowd, legendKinds, spkClass };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   // ---- the page ----------------------------------------------------------------------------------------
@@ -279,7 +283,28 @@
   }
   let raf = 0;
   const loop = () => { moveHead(); raf = requestAnimationFrame(loop); };
+  // fold the pinned timeline away (remembered), and tell the sticky side cards how tall the pinned part really is
+  function bootFold() {
+    const btn = $("stripFold"), head = $("recHeader");
+    if (!btn || !head) return;
+    const KEY = "details.stripFolded";
+    let folded = false;
+    try { folded = parseFolded(localStorage.getItem(KEY)); } catch (e) { /* storage blocked: open */ }
+    const sync = () => document.documentElement.style.setProperty("--head-h",
+      (getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0) + "px");
+    const apply = () => {
+      const v = foldView(folded);
+      head.classList.toggle("folded", folded);
+      btn.textContent = v.text; btn.setAttribute("aria-expanded", String(v.expanded));
+      sync();
+    };
+    btn.onclick = () => { folded = !folded; try { localStorage.setItem(KEY, folded ? "1" : "0"); } catch (e) { /* ignore */ } apply(); };
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(head);
+    window.addEventListener("resize", sync);
+    apply();
+  }
   function boot() {
+    bootFold();
     const p = player();
     if (!p || !$("strip")) return;
     p.addEventListener("play", () => { cancelAnimationFrame(raf); loop(); });

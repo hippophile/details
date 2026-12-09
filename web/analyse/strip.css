@@ -1,13 +1,13 @@
 /* Timeline strip under the player: lanes (one per speaker), chapter ticks, found-quote pins, the playhead. Tokens only. */
 .strip { --lab:8em; position:relative; display:grid; grid-template-columns:var(--lab) minmax(0,1fr); gap:6px 12px; align-items:center; margin-top:var(--sp-3); }
-.r-lab { font-size:var(--fs-12); color:var(--muted); line-height:1.2; min-width:0; }
+.r-lab { font-size:var(--fs-14); color:var(--muted); line-height:1.2; min-width:0; }
 .r-trk { position:relative; min-width:0; }
 .pins { min-height:20px; }
 .chs { height:14px; background:var(--field); border-radius:var(--radius-sm); }
 .lane { height:12px; background:var(--field); border-radius:var(--radius-sm); }
 .lane:has(.nolane) { height:22px; }
 .turn { position:absolute; top:0; bottom:0; background:var(--c); border-right:1px solid var(--field); cursor:pointer; }
-.nolane { position:absolute; inset:0; display:flex; align-items:center; padding:0 var(--sp-2); font-size:var(--fs-12); color:var(--muted); white-space:nowrap; overflow:hidden; }
+.nolane { position:absolute; inset:0; display:flex; align-items:center; padding:0 var(--sp-2); font-size:var(--fs-14); color:var(--muted); white-space:nowrap; overflow:hidden; }
 .spk-lab { display:flex; align-items:center; gap:6px; color:var(--c-ink); }
 .spk-lab .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sw { width:10px; height:10px; border-radius:2px; background:var(--c); flex:none; }
@@ -28,7 +28,7 @@
 .guide { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--signal); opacity:0; }
 .guide.lit { opacity:.7; background:var(--signal); }
 
-.legend { display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-5); margin-top:var(--sp-2); font-size:var(--fs-12); color:var(--muted); }
+.legend { display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-5); margin-top:var(--sp-2); font-size:var(--fs-14); color:var(--muted); }
 .legend:empty { display:none; }
 .lg-group { display:inline-flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-4); }
 .lg { display:inline-flex; align-items:center; gap:6px; }
@@ -39,7 +39,7 @@
 .pin-time { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 var(--sp-2); margin-left:calc(-1 * var(--sp-2)); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--fg); font:inherit; font-size:var(--fs-14); font-weight:700; font-variant-numeric:tabular-nums; cursor:pointer; white-space:nowrap; }
 button.pin-time:hover { text-decoration:underline; }
 button.pin-time:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-.pin-time.hollow { color:var(--muted); font-weight:400; font-size:var(--fs-12); cursor:default; }
+.pin-time.hollow { color:var(--muted); font-weight:400; font-size:var(--fs-14); cursor:default; }
 .pin-time .gl { flex:none; }
 .lit > .pin-time, .lit > .pin-time .gl { color:var(--signal); }
 .pinned.lit, .tagpill.lit, ul.chapters li.lit { background:var(--field); }

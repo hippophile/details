@@ -8,7 +8,7 @@
   --bg:#0b0d14; --bg-2:#11141d; --card:#11141d; --card-solid:#181c28; --field:#222838; --raise:#2b3247;
   --scrim:rgba(0,0,0,.6);
   /* text and lines */
-  --fg:#e8ebf3; --muted:#8d95aa; --line:#222838; --line-strong:#3a4258;
+  --fg:#e8ebf3; --muted:#b0b7ca; --line:#222838; --line-strong:#3a4258;
   /* status: always with a glyph and words in the markup */
   --good:#34d399; --warn:#fbbf24; --bad:#f87171; --bad-ink:#2a0b0b;
   --good-field:#123024; --warn-field:#33280f; --bad-field:#3a1a1f;
@@ -34,7 +34,7 @@
   :root {
     --bg:#f5f6fb; --bg-2:#eceefa; --card:#fff; --card-solid:#f0f1f9; --field:#e6e8f5; --raise:#dcdff0;
     --scrim:rgba(20,24,38,.45);
-    --fg:#141826; --muted:#566078; --line:#dfe2f0; --line-strong:#b9bed3;
+    --fg:#141826; --muted:#3f475a; --line:#dfe2f0; --line-strong:#b9bed3;
     --good:#0b6e4d; --warn:#8a5a0a; --bad:#c42b2b; --bad-ink:#fff;
     --good-field:#d5f0e4; --warn-field:#f8ecce; --bad-field:#fbdcdc;
     --accent:#5b45d6; --accent-hover:#4a35c0; --accent-press:#3f2bad; --accent-ink:#fff; --accent-field:#e3defc;

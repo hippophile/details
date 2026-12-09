@@ -48,6 +48,9 @@ dialog .row { margin-top:14px; justify-content:flex-end; }
 html { --navh:54px; --head-h:0px; }
 h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; white-space:nowrap; }
 #recHeader { position:sticky; top:var(--navh); z-index:5; padding:var(--sp-3) var(--sp-5); margin-bottom:var(--sp-4); }
+#recHeader.folded #strip, #recHeader.folded #stripLegend { display:none; }
+/* a short window: the pinned part would cover the reading area, so it scrolls away with the page */
+@media (max-height:760px) { #recHeader { position:static; } }
 #recHeader > h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
 .head-row { display:flex; flex-wrap:wrap; gap:var(--sp-2) var(--sp-5); align-items:center; }
 .head-text { flex:1 1 260px; min-width:0; }

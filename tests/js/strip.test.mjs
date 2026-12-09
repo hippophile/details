@@ -104,3 +104,12 @@ test("every kind has a label and its own shape; the legend lists only kinds that
   for (const k of ["decision", "todo", "risk", "question", "chapter", "answer"]) assert.ok(S.KINDS[k].label.length > 2);
   assert.deepEqual(S.legendKinds([{ kind: "risk" }, { kind: "decision" }, { kind: "risk" }]), ["decision", "risk"]);
 });
+
+test("foldView: the fold button says what it does and tells screen readers the state", () => {
+  assert.deepEqual(S.foldView(false), { text: "Hide timeline", expanded: true });
+  assert.deepEqual(S.foldView(true), { text: "Show timeline", expanded: false });
+  assert.equal(S.parseFolded("1"), true);
+  assert.equal(S.parseFolded("0"), false);
+  assert.equal(S.parseFolded(null), false);
+  assert.equal(S.parseFolded("garbage"), false);
+});

@@ -61,3 +61,10 @@ def test_chip_hooks_kept_and_no_literals():
     assert ".spk-chip" in spk
     for n in range(7):
         assert f".spk-c{n}" in spk
+
+
+def test_header_can_be_folded_and_is_not_pinned_on_short_screens():
+    assert 'id="stripFold"' in HTML and 'aria-controls="strip stripLegend"' in HTML
+    squashed = CSS.replace(" ", "")
+    assert "#recHeader.folded#strip" in squashed and "display:none" in squashed
+    assert re.search(r"@media\s*\(max-height:\s*7\d\dpx\)\s*\{[^}]*#recHeader\s*\{[^}]*position:\s*static", CSS)

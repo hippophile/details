@@ -232,3 +232,13 @@ def test_every_page_links_the_svg_favicon_with_the_logo_bars():
     for page in ("analyse", "library", "record", "prompts"):
         html = (WEB / page / "index.html").read_text()
         assert '<link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">' in html, page
+
+
+def test_grey_text_is_7_to_1_on_every_surface_dark_and_light():
+    """Owner could not read the small grey text: the muted colour gets the stricter AAA ratio."""
+    _check([("--muted", SURFACES)], 7.0)
+
+
+def test_timeline_strip_text_is_not_set_at_12px():
+    css = (WEB / "analyse" / "strip.css").read_text()
+    assert "--fs-12" not in css, "lane labels, legend and not-found notes use at least the 14px step"
