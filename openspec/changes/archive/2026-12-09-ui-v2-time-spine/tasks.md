@@ -15,4 +15,4 @@ Reference (visual spec): artifact Bym6yg4cnMrZjTh4VwDX56 and renders in
 ## 5. Prompts  [phase 5]
 - [x] 5.1 Versions list left, text right, same tokens.
 ## 6. Close (orchestrator)
-- [ ] 6.1 Screenshots of 4 pages x 3 widths read; `make test`; validate; archive; commit per phase; sync public copy.
+- [x] 6.1 Screenshots of 4 pages x 3 widths read; `make test`; validate; archive; commit per phase; sync public copy.
