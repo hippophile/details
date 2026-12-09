@@ -76,7 +76,7 @@ def test_transcript_toggle_defaults_to_paragraphs_and_both_views_exist(mk_settin
 
 def test_new_run_and_ai_model_stay_above_the_transcript_when_no_run_is_done(mk_settings):
     js, = fetch(mk_settings, "/analyse/analyse.js")
-    assert 'transcriptCard").before(' in js and "runForStart(runs, wantRun)" in js
+    assert 'reading").before(' in js and "runForStart(runs, wantRun)" in js
 
 
 def test_long_strings_wrap_and_chapter_list_has_no_bullet(mk_settings):

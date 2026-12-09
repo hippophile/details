@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/analyse/stream.css">
 <link rel="stylesheet" href="/analyse/compare.css">
 <link rel="stylesheet" href="/analyse/speakers.css">
+<link rel="stylesheet" href="/analyse/strip.css">
 </head>
 <body>
 <nav id="nav" aria-label="Pages"></nav>
@@ -24,9 +25,12 @@
   <div id="page" hidden>
     <div class="card" id="recHeader">
       <h2>Recording</h2>
-      <div id="recTitle" class="rec-title"></div>
-      <div id="recMeta" class="meta"></div>
-      <audio id="player" controls preload="metadata"></audio>
+      <div class="head-row">
+        <div class="head-text"><div id="recTitle" class="rec-title"></div><div id="recMeta" class="meta"></div></div>
+        <audio id="player" controls preload="metadata"></audio>
+      </div>
+      <div id="strip" class="strip" role="group" aria-label="Recording timeline: who talked, chapters and found quotes"></div>
+      <div id="stripLegend" class="legend" aria-label="Legend"></div>
     </div>
 
     <div class="card" id="carryCard" hidden>
@@ -70,20 +74,28 @@
 
     <div id="aiInsightsHost"></div>
 
+    <div id="reading">
+      <div class="col-main">
     <div class="card" id="aiResults" hidden>
       <h2>Write-up</h2>
       <div class="tabs" id="aiTabs" role="tablist" aria-label="Outputs"></div>
       <div id="aiPanel" role="tabpanel"></div>
       <div class="meta" id="aiFooter"></div>
       <div class="row actions">
-        <button class="btn sm ghost" id="aiCopy" type="button">Copy Markdown</button>
-        <button class="btn sm ghost" id="aiEmail" type="button" hidden>Copy follow-up email</button>
-        <button class="btn sm ghost" id="aiDownload" type="button">Download .md</button>
-        <button class="btn sm ghost" id="aiCopyAll" type="button">Copy all</button>
-        <button class="btn sm ghost" id="aiDownloadAll" type="button">Download all</button>
-        <button class="btn sm ghost" id="aiSupport" type="button" title="Ask the AI model whether each found quote backs its point (a hint: the check can be wrong)">Check quotes</button>
-        <button class="btn sm ghost" id="aiInspect" type="button">Inspect</button>
-        <button class="btn sm ghost" id="aiLog" type="button">Pipeline and log</button>
+        <div class="act-group" role="group" aria-label="Copy and export">
+          <button class="btn sm" id="aiCopy" type="button">Copy Markdown</button>
+          <button class="btn sm ghost" id="aiEmail" type="button" hidden>Copy follow-up email</button>
+          <button class="btn sm ghost" id="aiDownload" type="button">Download .md</button>
+          <button class="btn sm ghost" id="aiCopyAll" type="button">Copy all</button>
+          <button class="btn sm ghost" id="aiDownloadAll" type="button">Download all</button>
+        </div>
+        <div class="act-group" role="group" aria-label="Check">
+          <button class="btn sm ghost" id="aiSupport" type="button" title="Ask the AI model whether each found quote backs its point (a hint: the check can be wrong)">Check quotes</button>
+        </div>
+        <div class="act-group" role="group" aria-label="Inspect">
+          <button class="btn sm ghost" id="aiInspect" type="button">Inspect</button>
+          <button class="btn sm ghost" id="aiLog" type="button">Pipeline and log</button>
+        </div>
       </div>
       <div class="meta" id="aiMsg" role="status" aria-live="polite"></div>
     </div>
@@ -102,6 +114,8 @@
       <div id="askList"></div>
     </div>
 
+      </div>
+      <div class="col-side">
     <div class="card" id="transcriptCard">
       <h2 id="transcriptTitle">Transcript</h2>
       <div class="view-toggle" id="viewToggle" role="group" aria-label="Transcript view">
@@ -109,10 +123,13 @@
         <button class="btn sm ghost" id="viewLines" type="button" aria-pressed="false">Lines</button>
       </div>
       <div class="row">
-        <button class="btn sm" id="copyTranscript" type="button">Copy transcript</button>
+        <button class="btn sm ghost" id="copyTranscript" type="button">Copy transcript</button>
         <label class="meta"><input type="checkbox" id="copyStamps"> Timestamps</label>
       </div>
-      <div id="transcript" aria-live="polite"><div class="meta">Select a run to read its transcript.</div></div>
+      <div id="transcript" class="scrollbox" aria-live="polite"><div class="meta">Select a run to read its transcript.</div></div>
+    </div>
+
+      </div>
     </div>
 
     <div class="card" id="newRun">
@@ -239,6 +256,7 @@
 
 <script src="/shared/nav.js"></script>
 <script src="/analyse/api.js"></script>
+<script src="/analyse/strip.js"></script>
 <script src="/analyse/insights.js"></script>
 <script src="/analyse/stream.js"></script>
 <script src="/analyse/outputs.js"></script>

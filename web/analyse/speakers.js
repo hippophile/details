@@ -171,6 +171,7 @@
     }
   }
   function renderAll() { renderBars(); renderTimeline(); renderNames(); renderTurns(); syncStart(); }
+  const changed = () => document.dispatchEvent(new CustomEvent("speakers-changed"));     // the strip at the top redraws its lanes
 
   async function reloadPicked() {
     if (!picked) return;
@@ -179,6 +180,7 @@
     if (i >= 0) runs[i] = picked;
     syncLabelSelect();
     renderBars(); renderNames(); renderTurns();
+    changed();
   }
   async function pick(run) {
     picked = run || null;
@@ -204,6 +206,7 @@
     const keep = !pickNewest && picked && runs.find((r) => r.id === picked.id);
     const next = keep || runs.find((r) => r.status === "done");
     if (next) await pick(next); else { picked = null; renderAll(); }
+    changed();
     const live = runs.find((r) => (r.status === "queued" || r.status === "running") && r.job_id);
     busy = !!live;
     syncStart();

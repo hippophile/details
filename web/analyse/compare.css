@@ -1,5 +1,4 @@
 /* Compare view. Uses the shared tokens (light/dark); marks are never colour only. */
-body.comparing main { max-width:1100px; }
 body.comparing #newRun, body.comparing #progress, body.comparing #aiSlot, body.comparing #aiResults,
 body.comparing #transcriptCard, body.comparing #runs, body.comparing #runsEmpty { display:none; }
 .compare-row { margin-top:10px; }

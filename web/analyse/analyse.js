@@ -287,8 +287,23 @@
   window.AnalyseJobs = { watch, refreshTranscript: () => { if (selected) select(selected); } };
   player.addEventListener("timeupdate", () => {
     const ms = player.currentTime * 1000;
-    for (const row of segEls) row.classList.toggle("on", ms >= +row.dataset.start && ms < +row.dataset.end);
+    let cur = null;
+    for (const row of segEls) {
+      const on = ms >= +row.dataset.start && ms < +row.dataset.end;
+      row.classList.toggle("on", on);
+      if (on) cur = row;
+    }
+    if (cur && cur !== followed && !player.paused) keepInView(cur);
+    followed = cur;
   });
+  // the current line stays inside the transcript's own scroll area (the page itself never jumps)
+  let followed = null;
+  function keepInView(row) {
+    const box = $("transcript");
+    if (box.scrollHeight <= box.clientHeight) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top + 8 || r.bottom > b.bottom - 8) box.scrollTop += r.top - b.top - b.height / 3;
+  }
 
   // ---- boot ---------------------------------------------------------------------------------------------
   async function boot() {
@@ -298,6 +313,7 @@
       const r = await api(`/api/recordings/${encodeURIComponent(rec)}`);
       $("recTitle").textContent = r.title;
       $("recMeta").textContent = `${new Date(r.started_at).toLocaleString()} · ${fmtClock(r.duration_ms)}`;
+      if (window.Strip) window.Strip.setDuration(r.duration_ms);
       player.src = `/api/recordings/${encodeURIComponent(rec)}/audio`;
       if (wantT !== null) seekWhenReady(player, wantT);
     } catch (e) { $("recTitle").textContent = "Recording not found"; $("newRun").hidden = true; say(e.message, true); return; }
@@ -305,7 +321,7 @@
     try { await loadModels(); } catch (e) { reason.textContent = "Could not load models: " + e.message; startBtn.disabled = true; }
     try { await loadRuns(); } catch (e) { say("Could not load runs: " + e.message, true); }
     const done = runForStart(runs, wantRun);
-    if (!done) $("transcriptCard").before($("newRun"), $("aiSlot"));     // nothing to review yet: starting a run comes first
+    if (!done) $("reading").before($("newRun"), $("aiSlot"));     // nothing to review yet: starting a run comes first
     if (done && !watching) select(done);
   }
   boot();

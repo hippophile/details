@@ -1,0 +1,51 @@
+/* Timeline strip under the player: lanes (one per speaker), chapter ticks, found-quote pins, the playhead. Tokens only. */
+.strip { --lab:8em; position:relative; display:grid; grid-template-columns:var(--lab) minmax(0,1fr); gap:6px 12px; align-items:center; margin-top:var(--sp-3); }
+.r-lab { font-size:var(--fs-12); color:var(--muted); line-height:1.2; min-width:0; }
+.r-trk { position:relative; min-width:0; }
+.pins { min-height:20px; }
+.chs { height:14px; background:var(--field); border-radius:var(--radius-sm); }
+.lane { height:12px; background:var(--field); border-radius:var(--radius-sm); }
+.lane:has(.nolane) { height:22px; }
+.turn { position:absolute; top:0; bottom:0; background:var(--c); border-right:1px solid var(--field); cursor:pointer; }
+.nolane { position:absolute; inset:0; display:flex; align-items:center; padding:0 var(--sp-2); font-size:var(--fs-12); color:var(--muted); white-space:nowrap; overflow:hidden; }
+.spk-lab { display:flex; align-items:center; gap:6px; color:var(--c-ink); }
+.spk-lab .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sw { width:10px; height:10px; border-radius:2px; background:var(--c); flex:none; }
+
+.tick { position:absolute; top:0; bottom:0; width:14px; margin-left:-7px; padding:0; border:0; background:transparent; cursor:pointer; }
+.tick::before { content:""; position:absolute; left:6px; width:2px; top:0; bottom:0; background:var(--fg); }
+.tick:hover::before, .tick.lit::before { background:var(--signal); }
+.tick:focus-visible { outline:2px solid var(--accent); outline-offset:1px; border-radius:var(--radius-sm); }
+
+.pin { position:absolute; width:22px; height:20px; margin-left:-11px; padding:0; border:0; background:transparent; color:var(--fg); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.pin .gl { transition:transform .12s var(--ease); }
+.pin:hover, .pin.lit { color:var(--signal); }
+.pin:hover .gl, .pin.lit .gl { transform:scale(1.35); }
+.pin:focus-visible { outline:2px solid var(--accent); outline-offset:-1px; border-radius:var(--radius-sm); }
+
+.over { position:absolute; top:0; bottom:0; left:calc(var(--lab) + 12px); right:0; pointer-events:none; }
+.playhead { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--signal); z-index:2; }
+.guide { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--signal); opacity:0; }
+.guide.lit { opacity:.7; background:var(--signal); }
+
+.legend { display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-5); margin-top:var(--sp-2); font-size:var(--fs-12); color:var(--muted); }
+.legend:empty { display:none; }
+.lg-group { display:inline-flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-4); }
+.lg { display:inline-flex; align-items:center; gap:6px; }
+.lg.spk-lab { color:var(--c-ink); }
+.lg .gl { color:var(--fg); }
+
+/* the shape + time at the start of a write-up or answer line */
+.pin-time { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 var(--sp-2); margin-left:calc(-1 * var(--sp-2)); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--fg); font:inherit; font-size:var(--fs-14); font-weight:700; font-variant-numeric:tabular-nums; cursor:pointer; white-space:nowrap; }
+button.pin-time:hover { text-decoration:underline; }
+button.pin-time:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.pin-time.hollow { color:var(--muted); font-weight:400; font-size:var(--fs-12); cursor:default; }
+.pin-time .gl { flex:none; }
+.lit > .pin-time, .lit > .pin-time .gl { color:var(--signal); }
+.pinned.lit, .tagpill.lit, ul.chapters li.lit { background:var(--field); }
+.tagpill.lit { border-color:var(--signal); }
+@media (max-width:700px) {
+  .strip { --lab:5.5em; gap:6px 8px; }
+  .over { left:calc(var(--lab) + 8px); }
+  .legend { gap:var(--sp-1) var(--sp-3); }
+}

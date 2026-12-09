@@ -167,6 +167,14 @@
   let models = [], doneRuns = [], source = "", watching = null, shown = null, tab = null;
   let versions = {};            // {kind: [version numbers]}; a version select shows only for kinds with more than one
   let checking = null;          // job id of the running quote check (quote-support-check)
+  let pinMap = new Map();       // item of the shown content -> its pin (strip.js): a line with a pin shows shape + time and lights its pin
+  const pinFor = (it) => pinMap.get(it) || null;
+  function pinLine(li, pin) {
+    if (!pin || !window.Strip) return;
+    li.classList.add("pinned");
+    if (pin.found) li.dataset.pin = pin.id; else li.classList.add("hollow");
+    li.prepend(window.Strip.pinNode(pin));
+  }
 
   async function loadVersions() {
     try {
@@ -323,6 +331,10 @@
       tabs.appendChild(t);
     }
     const kd = g.kinds.find((x) => x.kind === tab);
+    const pins = kd && kd.output && window.Strip ? window.Strip.pinsFromContent(kd.kind, kd.output.content) : [];
+    pinMap = new Map(pins.map((p) => [p.item, p]));
+    const bk = g.kinds.find((x) => x.kind === "brief");
+    if (window.Strip) window.Strip.setWriteup(pins, bk && bk.output ? bk.output.content.chapters || [] : []);
     renderKind($("aiPanel"), kd, g);
     const out = kd && kd.output;
     $("aiCopy").disabled = $("aiDownload").disabled = !out;
@@ -416,11 +428,13 @@
     panel.appendChild(el("h3", null, v.title));
     for (const n of v.notes) panel.appendChild(el("div", { className: "bad-note" }, n));
     panel.appendChild(el("p", { className: "summary" }, v.summary));
+    const empties = [];
     for (const s of v.sections) {
+      if (!s.items.length) { empties.push(s.empty); continue; }       // empty sections fold into one muted line
       panel.appendChild(el("h3", null, s.heading));
-      if (!s.items.length) { panel.appendChild(el("div", { className: "meta" }, s.empty)); continue; }
       panel.appendChild(briefList(s.items, s.key === "chapters" ? "chapters" : null, outputId));
     }
+    if (empties.length) panel.appendChild(el("div", { className: "meta empties" }, empties.join(" ")));
   }
   // The previous meeting's open to-dos and questions, in their own card. A failed load just leaves the card hidden.
   async function showCarry() {
@@ -431,7 +445,7 @@
   function carryMsg(text, bad) { $("carryMsg").textContent = text || ""; $("carryMsg").style.color = bad ? "var(--bad)" : ""; }
   function briefList(items, cls, outputId) {
     const ul = el("ul", cls ? { className: cls } : null);
-    for (const x of items) {
+    items.forEach((x, idx) => {
       const li = el("li", { className: "item" + (x.unverified ? " unverified" : "") });
       if (x.tick !== null) {
         const box = tickBox(outputId, x.tick, x.done), lab = el("label", null, x.text);
@@ -447,11 +461,14 @@
       if (x.wrong) li.classList.add("wrong");
       if (x.meta) li.appendChild(el("span", { className: "meta" }, "  " + x.meta));
       if (x.mark !== null) li.appendChild(feedbackButtons(li, outputId, x));
-      if (x.quote && x.quote.quote) li.appendChild(quoteNode(x.quote));
+      const pin = cls === "chapters" ? (x.jump !== null ? { id: "c" + idx, kind: "chapter", found: true, at_ms: x.jump } : null) : (x.quote ? pinFor(x.quote) : null);
+      if (x.quote && x.quote.quote) li.appendChild(quoteNode(x.quote, pin));
       if (supportBadge(x)) li.appendChild(supportNode(x));
       if (x.sub.length) li.appendChild(briefList(x.sub, null, outputId));
+      if (cls === "chapters") { if (pin) li.dataset.pin = pin.id; }
+      else pinLine(li, pin);
       ul.appendChild(li);
-    }
+    });
     return ul;
   }
   // ✓ / ✗ on a decision: PATCH the mark, then show it (wrong = struck through and "marked wrong"); a failed save changes nothing.
@@ -499,13 +516,16 @@
     li.appendChild(el("span", null, it.text));
     const meta = itemMeta(it);
     if (meta) li.appendChild(el("span", { className: "meta" }, "  " + meta));
-    if (it.quote) li.appendChild(quoteNode(it));
+    const pin = pinFor(it);
+    if (it.quote) li.appendChild(quoteNode(it, pin));
     if (supportBadge(it)) li.appendChild(supportNode(it));
+    pinLine(li, pin);
     return li;
   }
-  function quoteNode(it) {
+  function quoteNode(it, pin) {
+    if (pin && !pin.found) return el("div", { className: "quote" }, "“" + it.quote + "”");     // the time is on the pin button of the line
     if (typeof it.at_ms !== "number") return el("div", { className: "quote" }, quoteLabel(it));
-    const b = el("button", { type: "button", className: "quote quote-play", title: "Play the recording from here" }, quoteLabel(it));
+    const b = el("button", { type: "button", className: "quote quote-play", title: "Play the recording from here" }, pin ? "“" + it.quote + "”" : quoteLabel(it));
     b.onclick = () => seekTo($("player"), it.at_ms);
     return b;
   }
@@ -530,6 +550,13 @@
         li.onclick = () => seekTo($("player"), t.at_ms);
         li.onkeydown = (ev) => { if (isActivateKey(ev)) { ev.preventDefault(); seekTo($("player"), t.at_ms); } };
       }
+      const pin = pinFor(t);
+      if (pin && window.Strip) {
+        li.dataset.pin = pin.found ? pin.id : "";
+        if (!pin.found) li.removeAttribute("data-pin");
+        li.prepend(window.Strip.glyph(pin.kind, pin.found, 12), " ");
+        if (pin.found) li.appendChild(el("span", { className: "pt" }, " " + fmtClock(pin.at_ms)));
+      }
       if (supportBadge(t)) li.appendChild(supportNode(t));
       ul.appendChild(li);
     }
@@ -545,8 +572,10 @@
       li.append(box, lab);
       const meta = itemMeta(it);
       if (meta) li.appendChild(el("span", { className: "meta" }, meta));
-      if (it.quote) li.appendChild(quoteNode(it));
+      const pin = pinFor(it);
+      if (it.quote) li.appendChild(quoteNode(it, pin));
       if (supportBadge(it)) li.appendChild(supportNode(it));
+      pinLine(li, pin);
       ul.appendChild(li);
     });
     return ul;

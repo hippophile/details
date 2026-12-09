@@ -25,22 +25,24 @@
   function say(text, bad) { $("askMsg").textContent = text || ""; $("askMsg").style.color = bad ? "var(--bad)" : ""; }
   function sync() { $("askGo").disabled = sending || !run || !$("askModel").value || !$("askText").value.trim(); }
 
-  function node(q, open) {
+  function node(q, open, qi) {
     const v = askView(q);
     const box = el("details", { className: "asked", open });
     box.dataset.id = q.id;
     box.appendChild(el("summary", null, q.text));
     box.appendChild(el("p", null, v.answer));
-    for (const x of v.quotes) {
+    v.quotes.forEach((x, i) => {
       const line = el("div", { className: "asked-quote" });
+      const S = window.Strip, pin = S && S.askPins([{ quotes: [x] }])[0];
+      if (pin) { pin.id = `q${qi}-${i}`; line.appendChild(S.pinNode(pin)); if (pin.found) { line.dataset.pin = pin.id; line.classList.add("pinned"); } }
       if (x.at_ms === null) line.appendChild(el("span", { className: "meta" }, `“${x.quote}” (${x.label})`));
       else {
-        const b = el("button", { type: "button", className: "quote-play" }, `${x.label}  “${x.quote}”`);
+        const b = el("button", { type: "button", className: "quote-play" }, pin ? `“${x.quote}”` : `${x.label}  “${x.quote}”`);
         b.onclick = () => seekTo($("player"), x.at_ms);
         line.appendChild(b);
       }
       box.appendChild(line);
-    }
+    });
     return box;
   }
 
@@ -52,7 +54,8 @@
     catch (e) { say("Could not load the questions: " + e.message, true); if (busy) timer = setTimeout(load, 5000); return; }
     say("");
     const was = new Map(Array.from($("askList").children).map((d) => [d.dataset.id, d.open]));
-    $("askList").replaceChildren(...list.map((q, i) => node(q, was.has(q.id) ? was.get(q.id) : i === 0)));
+    $("askList").replaceChildren(...list.map((q, i) => node(q, was.has(q.id) ? was.get(q.id) : i === 0, i)));
+    if (window.Strip) window.Strip.setAsk(window.Strip.askPins(list.map(askView)));
     busy = list.some((q) => q.status === "queued" || q.status === "running");
     if (busy) timer = setTimeout(load, 2000);
   }
