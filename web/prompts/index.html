@@ -11,14 +11,16 @@
 <nav id="nav" aria-label="Pages"></nav>
 <main>
   <h1>Prompts</h1>
+  <p class="lead">Five outputs, each with versions over time. Saving makes a new version; old ones never change.</p>
 
-  <div class="card">
+  <div class="pgrid">
+  <aside class="card pane-list" aria-label="Output and versions">
     <h2>Prompt</h2>
     <div class="row">
       <div><label for="kindList">Output</label><br><select id="kindList"></select></div>
     </div>
     <ul id="versionList" class="versions" aria-label="Versions"></ul>
-  </div>
+  </aside>
 
   <div class="card" id="viewCard">
     <div class="row top">
@@ -43,6 +45,7 @@
       <div class="meta">Saving creates a new file in the prompts folder: commit it to git, and pull before saving on another machine.</div>
     </div>
     <div id="result" class="meta" role="status" aria-live="polite"></div>
+  </div>
   </div>
   <div id="status" class="meta" role="status" aria-live="polite"></div>
 </main>

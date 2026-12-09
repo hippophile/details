@@ -59,6 +59,7 @@
       b.setAttribute("aria-pressed", String(!!shown && shown.version === v.version));
       b.dataset.version = String(v.version);
       b.appendChild(el("span", null, versionLabel(v, k.latest)));
+      b.appendChild(el("span", { className: "cur" }, "current"));
       const c = checksText(v.checks);
       if (c) b.appendChild(el("span", { className: "chk" }, "+ " + c));
       b.appendChild(el("span", { className: "meta" }, new Date(v.created_at).toLocaleString()));
