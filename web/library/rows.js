@@ -2,6 +2,7 @@
 // is passed in, so `node --test` runs this same code on a fake DOM (tests/js/library.test.mjs). Text via textContent only.
 (function () {
   const LS = typeof module !== "undefined" && module.exports ? require("./status.js") : window.LibraryStatus;
+  const FP = typeof module !== "undefined" && module.exports ? require("./fingerprint.js") : window.LibraryFingerprint;
 
   // ctx: trash() -> Trash view?, pipeTitle() -> title for the one-click button or null,
   //      on: {rename(ui), del(ui, tr), restore(ui), oneClick(ui, btn), series(name)} (the page's actions).
@@ -18,9 +19,36 @@
       const st = LS.statusOf(ui.r), key = st.text + "|" + st.href;
       if (ui.stKey === key) return;
       ui.stKey = key;
+      ui.status.className = "st " + (st.href ? "done" : st.working ? "working" : st.text === "No brief" ? "none" : "warn");
       ui.status.textContent = "";
       if (st.href) ui.status.appendChild(el("a", { href: st.href }, st.text));
       else ui.status.textContent = st.text;
+    }
+
+    // Fingerprint bar + length + who talked as text. Only the meta block is touched, redrawn when its inputs change.
+    function fillFingerprint(ui) {
+      const fp = FP.build(ui.r, scale), key = JSON.stringify([fp.width, fp.length, fp.segments]);
+      if (ui.fpKey === key) return;
+      ui.fpKey = key;
+      ui.meta.textContent = "";
+      const bar = el("div", { className: "bar" + (fp.none ? " none" : "") });
+      bar.setAttribute("style", `width:${fp.width}%`);
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", `${fp.length} long. ${fp.none ? "Speakers: " : "Talk share: "}${fp.summary}`);
+      for (const sg of fp.segments) {
+        const seg = el("i", { className: sg.cls, title: `${sg.label} ${sg.pct}` });
+        seg.setAttribute("style", `width:${sg.width}%`);
+        bar.appendChild(seg);
+      }
+      const info = el("div", { className: "info" });
+      info.appendChild(el("span", { className: "len" }, fp.length));
+      if (fp.none) info.appendChild(el("span", { className: "nospk" }, fp.text));
+      for (const sg of fp.segments) {
+        const lg = el("span", { className: "spk " + sg.cls });
+        lg.append(el("i", { className: "sw" }), el("span", null, sg.label + " "), el("em", null, sg.pct));
+        info.appendChild(lg);
+      }
+      ui.meta.append(bar, info);
     }
 
     function addPlayer(ui) {
@@ -37,12 +65,12 @@
       const sc = ui.series, r = ui.r;
       sc.textContent = "";
       if (r.series) {
-        const f = el("button", { type: "button", className: "btn sm ghost", title: "Show only this series" }, r.series);
+        const f = el("button", { type: "button", className: "serieslink", title: "Show only this series" }, "Series: " + r.series);
         f.onclick = () => ctx.on.series(r.series);
         sc.appendChild(f);
       }
     }
-    // The search-hit line under the meta line: redrawn or removed only when it changes; the player and rename stay put.
+    // The search-hit line under the row: redrawn or removed only when it changes; the player and rename stay put.
     function fillHit(ui, hit) {
       const key = JSON.stringify(hit);
       if (ui.hitKey === key) return;
@@ -51,8 +79,9 @@
       if (!hit) return;
       ui.hit = el("div", { className: "hit" });
       ui.hit.append(el("span", null, hit.text), el("a", { href: hit.href }, "Open at " + hit.at));
-      ui.title.insertBefore(ui.hit, ui.meta.nextSibling);
+      ui.title.insertBefore(ui.hit, ui.act.nextSibling);
     }
+    let scale = 0;                                       // the longest recording in the shown list = full bar width
     // What a row shows apart from status, buttons and hit line: a change rebuilds the row unless a player or rename is open.
     const sigOf = (r) => JSON.stringify([ctx.trash(), r.title, r.series, r.started_at, r.duration_ms]);
 
@@ -63,26 +92,28 @@
       tr.dataset.id = r.id;
       tr._ui = ui;
       const td = ui.title = tr.appendChild(el("td", { className: "rec" }));
-      const l1 = el("div", { className: "l1" }), meta = ui.meta = el("div", { className: "meta" });
+      const when = new Date(r.started_at), l1 = el("div", { className: "l1" }), meta = ui.meta = el("div", { className: "meta fp" });
+      const day = el("div", { className: "day", title: v.when });
+      day.append(el("b", null, String(when.getDate())),
+                 el("span", null, when.toLocaleString([], { month: "short" }) + " " + when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
       ui.name = l1.appendChild(el("a", { className: "name", href: v.href }, v.title));
-      const act = ui.act = l1.appendChild(el("span", { className: "actions" }));
-      meta.append(el("span", null, v.when), el("span", null, v.length));
-      ui.series = meta.appendChild(el("span"));
+      ui.series = l1.appendChild(el("span", { className: "ser" }));
       fillSeries(ui);
-      ui.status = meta.appendChild(el("span", { className: "st" }));
-      td.append(l1, meta);
+      ui.status = el("span", { className: "st" });
+      const act = ui.act = el("span", { className: "actions" });
+      td.append(day, l1, meta, ui.status, act);
       if (trash) {
-        const b = el("button", { type: "button", className: "btn sm" }, "Restore");
+        const b = el("button", { type: "button", className: "btn sm quiet" }, "Restore");
         b.onclick = () => ctx.on.restore(ui);
         act.appendChild(b);
       } else {
-        const play = ui.play = el("button", { type: "button", className: "btn sm" }, "Play");
+        const play = ui.play = el("button", { type: "button", className: "btn sm quiet" }, "Play");
         play.onclick = () => addPlayer(ui);
-        const ren = el("button", { type: "button", className: "btn sm ghost" }, "Edit");
+        const ren = el("button", { type: "button", className: "btn sm quiet" }, "Edit");
         ren.onclick = () => ctx.on.rename(ui);
-        const del = el("button", { type: "button", className: "btn sm ghost" }, "Delete");
+        const del = el("button", { type: "button", className: "btn sm quiet dq" }, "Delete");
         del.onclick = () => ctx.on.del(ui, tr);
-        const one = ui.one = el("button", { type: "button", className: "btn sm", title: ctx.pipeTitle() || "Transcribe, then write the Brief" }, "Transcribe + Brief");
+        const one = ui.one = el("button", { type: "button", className: "btn sm quiet one", title: ctx.pipeTitle() || "Transcribe, then write the Brief" }, "Transcribe + Brief");
         one.onclick = () => ctx.on.oneClick(ui, one);
         act.append(play, ren, del, one);
       }
@@ -95,6 +126,7 @@
       const ui = tr._ui;
       ui.r = r;
       fillStatus(ui);
+      fillFingerprint(ui);
       fillHit(ui, LS.rowView(r, { trash: ui.trash }).hit);
       ui.act.hidden = ui.trash !== ctx.trash();
       if (ui.one) { ui.one.hidden = !LS.statusOf(r).canRun; ui.one.disabled = false; }
@@ -114,7 +146,7 @@
       },
     };
 
-    return { render: (list) => LS.syncRows(box, list, hooks), addPlayer, fillSeries };
+    return { render: (list) => { scale = FP.maxDuration(list); return LS.syncRows(box, list, hooks); }, addPlayer, fillSeries };
   }
 
   const out = { create };

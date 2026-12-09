@@ -16,7 +16,7 @@ def test_newest_first_and_fields(db, db_url, mk_settings):
         return await r.json()
     j = run_app(mk_settings, fn)
     assert titles(j) == ["late", "early"]
-    assert set(j[0]) == {"id", "title", "started_at", "duration_ms", "size_bytes", "runs_count", "deleted_at", "series", "brief", "activity", "hit"}
+    assert set(j[0]) == {"id", "title", "started_at", "duration_ms", "size_bytes", "runs_count", "deleted_at", "series", "brief", "activity", "hit", "speakers"}
     assert j[0]["brief"] is None and j[0]["activity"] is None and j[0]["hit"] is None and j[0]["runs_count"] == 0 and j[0]["deleted_at"] is None and j[0]["size_bytes"] == 1000
 
 

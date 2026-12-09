@@ -48,6 +48,13 @@ HIT = ("(SELECT jsonb_build_object('text', t.text, 'start_ms', t.start_ms, 'stt_
        "AND s.status = 'done' AND NOT COALESCE((s.settings->>'live_preview')::boolean, false) "
        "ORDER BY s.created_at DESC, s.id DESC LIMIT 1) "
        "AND fold(t.text) LIKE fold(%s) ESCAPE '\\' ORDER BY t.start_ms, t.idx LIMIT 1)")
+# ui-v2-time-spine: talk shares of the newest FINISHED speaker run, [{speaker, name (custom or null), share_pct}], [] when none
+SPEAKERS = ("(SELECT COALESCE(jsonb_agg(jsonb_build_object('speaker', (s.v->>'speaker')::int, 'name', n.name, "
+            "'share_pct', s.v->'share_pct') ORDER BY (s.v->>'speaker')::int), '[]'::jsonb) "
+            "FROM diarization_run d CROSS JOIN LATERAL jsonb_array_elements(COALESCE(d.speakers, '[]'::jsonb)) AS s(v) "
+            "LEFT JOIN speaker_name n ON n.diarization_run_id = d.id AND n.speaker = (s.v->>'speaker')::int "
+            "WHERE d.id = (SELECT r.id FROM diarization_run r WHERE r.recording_id = recording.id AND r.status = 'done' "
+            "ORDER BY r.created_at DESC, r.id DESC LIMIT 1))")
 HIT_MIN = 2   # shorter queries match titles only
 
 
@@ -66,7 +73,7 @@ async def list_items(pool, q="", trash=False, series=""):
         where.append("lower(series) = lower(%s)")
         args.append(series)
     async with pool.connection() as c:
-        cur = await c.execute(f"SELECT {COLS}, h.hit FROM recording CROSS JOIN LATERAL (SELECT {hit} AS hit) h "
+        cur = await c.execute(f"SELECT {COLS}, {SPEAKERS} AS speakers, h.hit FROM recording CROSS JOIN LATERAL (SELECT {hit} AS hit) h "
                               f"WHERE {' AND '.join(where)} ORDER BY started_at DESC, created_at DESC", hit_args + args)
         return [item(r) for r in await cur.fetchall()]
 
