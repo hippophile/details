@@ -74,7 +74,7 @@ function placeThreshold() {
 try { const v = localStorage.getItem("details.silence_db"); if (v) $("threshold").value = v; } catch (_) {}
 $("threshold").addEventListener("input", placeThreshold);
 placeThreshold();
-const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const mmss = s => window.RecordState.fmtTimer(s);
 function defaultTitle() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   return `Recording ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;

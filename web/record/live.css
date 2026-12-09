@@ -8,7 +8,7 @@
 #liveStatus .lbl { font-weight:600; color:var(--fg); }
 #liveStatus .warn { color:var(--warn); }
 #liveStatus .error { color:var(--bad); }
-.livelines { max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:44px; }
+.livelines { max-height:220px; overflow-y:auto; border-radius:8px; padding:8px 10px; min-height:44px; }
 .livelines .line { margin:0 0 6px; font-size:16px; }
 .livepartial { min-height:22px; padding:4px 10px 0; color:var(--muted); font-style:italic; font-size:16px; }
 .livegrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin-top:12px; }
@@ -18,45 +18,73 @@
 .livegrid .owner { color:var(--muted); }
 .livegrid .unv { color:var(--warn); font-size:12px; font-weight:600; border:1px solid var(--warn); border-radius:var(--radius-chip); padding:0 6px; white-space:nowrap; }
 
-/* ---- record page visuals (pairs with fx.js). Flat: state is shown by tone and colour, never glow ---- */
-#timer { font-size:var(--fs-timer) !important; font-weight:700 !important; letter-spacing:-.02em; display:flex; align-items:center; gap:12px; }
-#timer::before { content:""; width:12px; height:12px; border-radius:50%; background:var(--muted); transition:background .3s; }
-body.recording #timer::before { background:var(--signal); animation:blink 1.2s steps(2, jump-none) infinite; }
-body.paused #timer::before { background:var(--warn); animation:none; }
+/* ---- record page: the hero (timer, state in words, waveform). Flat: state is shown by words, glyph and tone, never glow ---- */
+.cols2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--sp-4); align-items:stretch; margin-bottom:var(--sp-4); }
+.cols2 > .card { margin-bottom:0; }
+@media (max-width: 760px) { .cols2 { grid-template-columns:1fr; } .cols2 { gap:0; } .cols2 > .card { margin-bottom:var(--sp-4); } .cols2 { margin-bottom:0; } }
+
+#hero { padding:clamp(var(--sp-4), 3vw, var(--sp-6)); transition:background .4s var(--ease); }
+body.recording #hero { background:var(--signal-field); }
+.top2 { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:var(--sp-4) var(--sp-6); }
+#timer { font-size:clamp(var(--fs-timer), 20vw, calc(var(--fs-timer) * 2.6)); line-height:.95; font-weight:700; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+body.recording #timer { color:var(--signal); }
+.stateword { display:flex; align-items:center; gap:10px; margin-top:var(--sp-3); font-size:var(--fs-20); font-weight:700; color:var(--muted); }
+.stateword .glyph { display:inline-block; min-width:1.2em; }
+.stateword[data-state="recording"] { color:var(--signal); }
+.stateword[data-state="recording"] .glyph { animation:blink 1.2s steps(2, jump-none) infinite; }
+.stateword[data-state="paused"] { color:var(--warn); }
+.stateword[data-state="saved"] { color:var(--good); }
+.stateword[data-state="finishing"] { color:var(--fg); }
 @keyframes blink { 50% { opacity:.25; } }
 
-#mic { position:relative; }
-body.recording #end { position:relative; }
-body.recording #end::after { content:""; position:absolute; inset:-6px; border-radius:var(--radius); border:2px solid var(--signal); opacity:0; animation:ring 1.8s var(--ease) infinite; pointer-events:none; }
-body.paused #end::after { animation:none; }
-@keyframes ring { 0% { transform:scale(.92); opacity:.7; } 100% { transform:scale(1.18); opacity:0; } }
+#hero .ctl { gap:var(--sp-3); }
+#hero .ctl .btn { min-height:56px; padding:0 var(--sp-5); font-size:var(--fs-16); }
+#mic { min-width:140px; }
+@media (max-width: 520px) { #hero .ctl { width:100%; } #hero .ctl .btn { flex:1 1 90px; min-width:0; padding:0 var(--sp-3); } }
+#end.bad { background:var(--bad); color:var(--bad-ink); }
 
-/* recording state: the first card takes the signal field */
-main > .card:first-of-type { transition:background .4s var(--ease); }
-body.recording main > .card:first-of-type { background:var(--signal-field); }
+canvas.wave { display:block; width:100%; height:clamp(110px, 16vw, 200px); margin:var(--sp-5) 0 0; }
 
-/* waveform + meter */
-canvas.wave { display:block; width:100%; height:84px; margin:6px 0 10px; }
-.meterwrap { height:10px !important; border-radius:var(--radius-chip) !important; background:var(--field) !important; overflow:visible; }
-#bar { height:10px !important; border-radius:var(--radius-chip) !important; }
-#thr { top:-6px !important; height:22px !important; width:3px !important; border-radius:2px; background:var(--fg) !important; }
-.scale { margin-top:6px; }
+/* mic level: flat bar over labelled zones (the zone edges are the words the meter text uses) */
+.meterwrap { height:22px; border-radius:var(--radius-chip); overflow:visible; background:var(--field); }
+.zones { position:absolute; inset:0; display:flex; border-radius:var(--radius-chip); overflow:hidden; }
+.zones i { display:block; height:100%; }
+.zones .zq, .scale .zq { width:42.9%; }
+.zones .zg, .scale .zg { width:45.7%; }
+.zones .zl { width:11.4%; }
+.scale .zl { flex:1; text-align:right; white-space:nowrap; }
+.zones .zq { background:var(--field); }
+.zones .zg { background:var(--good-field); }
+.zones .zl { background:var(--bad-field); }
+.scale .zg { padding-left:6px; }
+#bar { height:22px; border-radius:var(--radius-chip); }
+#clips.hit::before { content:"\25B2\00a0"; }
 
 /* live transcript lines slide in */
-.livelines { background:var(--bg); border-color:var(--line) !important; border-radius:var(--radius) !important; }
+.livelines { background:var(--bg); border-radius:var(--radius) !important; }
 .livelines .line { animation:linein .35s var(--ease) both; }
 @keyframes linein { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 .livepartial::after { content:"\258D"; margin-left:2px; color:var(--signal); animation:blink 1s steps(2, jump-none) infinite; }
 .livepartial:empty::after { content:""; }
 
-/* saved card pops, on the good field */
+/* saved card on the good field */
 #saved:not([hidden]) { animation:pop .5s var(--ease) both; background:var(--good-field); }
-@keyframes pop { 0% { opacity:0; transform:scale(.97) translateY(8px); } 100% { opacity:1; transform:none; } }
+@keyframes pop { 0% { opacity:0; transform:translateY(8px); } 100% { opacity:1; transform:none; } }
 
-/* script panel: readable, speaker chips (speaker colours are the --spk tokens) */
-.script p { font-size:18px; line-height:1.6; padding:6px 0; border-bottom:1px dashed var(--line); }
-.script p:last-child { border-bottom:0; }
-.script p b { display:inline-block; font-size:var(--fs-12); padding:2px 8px; margin-right:8px; border-radius:var(--radius-chip); background:var(--c-field); vertical-align:2px; }
-.s1 { --c-field:var(--spk-1-field); color:var(--spk-1-ink) !important; }
-.s2 { --c-field:var(--spk-2-field); color:var(--spk-2-ink) !important; }
-.s3 { --c-field:var(--spk-3-field); color:var(--spk-3-ink) !important; }
+/* script tabs: underline, the selected one is bold + accent underline */
+#tabs { gap:var(--sp-1); margin-bottom:var(--sp-4); }
+#tabs .tab { border:0; border-bottom:3px solid transparent; border-radius:0; padding:var(--sp-3) var(--sp-3); font-size:var(--fs-16); color:var(--muted); }
+#tabs .tab:hover { background:transparent; color:var(--fg); }
+#tabs .tab.active { background:transparent; color:var(--fg); font-weight:700; border-bottom-color:var(--accent); }
+@media (max-width: 640px) { #tabs { flex-wrap:nowrap; overflow-x:auto; } #tabs .tab { white-space:nowrap; } }
+
+/* script panel: readable; the speaker name is a plain coloured label (speaker colours are the --spk tokens) */
+.script p { font-size:18px; line-height:1.6; padding:var(--sp-2) 0; margin:0; }
+.script p b { margin-right:8px; font-weight:700; }
+.s1 { color:var(--spk-1-ink) !important; }
+.s2 { color:var(--spk-2-ink) !important; }
+.s3 { color:var(--spk-3-ink) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stateword .glyph, .livepartial::after, .livelines .line, #saved:not([hidden]), #hero { animation:none !important; transition:none !important; }
+}
