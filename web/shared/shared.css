@@ -3,6 +3,7 @@
    Flat surfaces (a step in lightness, no glass, no gradient, no glow). System fonts only: nothing leaves the machine.
    tests/test_app_look.py computes the contrast of every text/surface pair in this file. */
 :root {
+  --page-w:1120px;  /* one width for every page and the top bar, so the wordmark lines up with the content */
   /* surfaces, darkest to lightest: ground, panel, control, field, hover */
   --bg:#0b0d14; --bg-2:#11141d; --card:#11141d; --card-solid:#181c28; --field:#222838; --raise:#2b3247;
   --scrim:rgba(0,0,0,.6);
@@ -56,7 +57,7 @@ body {
   -webkit-font-smoothing:antialiased;
 }
 ::selection { background:var(--accent); color:var(--accent-ink); }
-main { max-width:880px; margin:0 auto; padding:var(--sp-5) 18px 64px; }
+main { max-width:var(--page-w); margin:0 auto; padding:var(--sp-5) 18px 64px; }
 h1 { font-size:var(--fs-28); line-height:1.15; letter-spacing:-.02em; margin:var(--sp-2) 0 var(--sp-5); font-weight:700; }
 h2 { font-size:var(--fs-14); color:var(--muted); margin:0 0 var(--sp-3); font-weight:600; }
 a { color:var(--accent); }
@@ -102,7 +103,7 @@ input[type=range] { accent-color:var(--accent); }
 
 /* top bar: flat surface, wordmark, links; the current page has a 2px accent underline */
 .topbar { position:sticky; top:0; z-index:10; background:var(--bg); border-bottom:1px solid var(--line); }
-.topbar-inner { max-width:880px; margin:0 auto; padding:0 18px; display:flex; align-items:center; justify-content:space-between; gap:var(--sp-4); flex-wrap:wrap; }
+.topbar-inner { max-width:var(--page-w); margin:0 auto; padding:0 18px; display:flex; align-items:center; justify-content:space-between; gap:var(--sp-4); flex-wrap:wrap; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:var(--fs-20); letter-spacing:-.02em; color:var(--fg); text-decoration:none; padding:var(--sp-3) 0; }
 .brand .ai { color:var(--signal); }
 .brand .mark { width:26px; height:26px; display:block; }

@@ -123,10 +123,8 @@ def test_scales_exist():
 
 
 # ---------- (b) flat: no gradient / blur / glow ----------
-# Justified exceptions (path -> reason). Phase 4 rebuilds the Record canvas drawing.
-GRADIENT_EXCEPTIONS = {
-    "record/fx.js": "canvas waveform colours are drawn in JS; reworked in phase 4 (task 4.2)",
-}
+# Justified exceptions (path -> reason). None left: the Record canvas reads flat token colours (phase 4).
+GRADIENT_EXCEPTIONS = {}
 BANNED = ("gradient(", "backdrop-filter", "--grad", "--glow", "accent-2", "box-shadow")
 
 

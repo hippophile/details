@@ -11,7 +11,7 @@ def test_css_has_tokens_and_dark_block():
         assert re.search(rf"--{t}\s*:", CSS), t
     # dark-first theme with a light-mode override block
     assert "prefers-color-scheme: light" in CSS or "prefers-color-scheme: dark" in CSS
-    for sel in (".card", ".tab", "max-width:880px"):
+    for sel in (".card", ".tab", "max-width:var(--page-w)", "--page-w:1120px"):
         assert sel in CSS.replace(" ", "") or sel in CSS
 
 
