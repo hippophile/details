@@ -3,7 +3,7 @@ PYS := .venv/bin/python
 AUDIO ?= sessions/my_take.wav
 MODELS ?=
 
-.PHONY: setup setup-diar diar-model run record score test test-js migrate prompts
+.PHONY: setup setup-diar diar-model run autostart autostart-off record score test test-js migrate prompts
 
 setup:            ## one-time: ffmpeg + Python 3.12 venv + packages + Whisper models (~4.6 GB)
 	@command -v ffmpeg >/dev/null || brew install ffmpeg
@@ -19,6 +19,19 @@ diar-model:       ## download the speaker model (needs HF_TOKEN in .env and the 
 
 run:              ## server on http://localhost:$${PORT:-8765}  (opens /library)
 	PYTHONPATH=src $(PYS) -m details
+
+AGENT := $(HOME)/Library/LaunchAgents/com.hippophile.details.plist
+autostart:        ## macOS: start the app at login and restart it if it stops (stop any hand-started copy first)
+	mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs
+	sed -e "s#@REPO@#$(CURDIR)#g" -e "s#@HOME@#$(HOME)#g" deploy/com.hippophile.details.plist.in > $(AGENT)
+	plutil -lint $(AGENT)
+	-launchctl bootout gui/$$(id -u) $(AGENT) 2>/dev/null
+	launchctl bootstrap gui/$$(id -u) $(AGENT)
+	@echo "on: http://localhost:$${PORT:-8765}  (log: ~/Library/Logs/details.log; undo: make autostart-off)"
+
+autostart-off:    ## macOS: stop the app and remove the login start
+	-launchctl bootout gui/$$(id -u) $(AGENT)
+	rm -f $(AGENT)
 
 migrate:          ## apply db/migrations/*.sql to DATABASE_URL
 	PYTHONPATH=src $(PYS) -m details.migrate
