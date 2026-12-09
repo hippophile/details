@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="64" height="64">
+  <title>detAIls</title>
+  <!-- the logo mark from the top bar: four sound bars, in the accent purple on the dark surface (an SVG file cannot read the page's CSS tokens) -->
+  <rect x="0" y="0" width="26" height="26" rx="7" fill="#181c28"/>
+  <g stroke="#9a86ff" stroke-width="2.8" stroke-linecap="round">
+    <line x1="6.5" y1="11" x2="6.5" y2="15"/>
+    <line x1="10.5" y1="8" x2="10.5" y2="18"/>
+    <line x1="14.5" y1="5.5" x2="14.5" y2="20.5"/>
+    <line x1="18.5" y1="9.5" x2="18.5" y2="16.5"/>
+  </g>
+</svg>

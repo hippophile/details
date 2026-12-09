@@ -32,7 +32,7 @@ input.cmp-tick:disabled { opacity:.45; }
 del.mark-del { text-decoration:line-through; background:var(--bad-field); color:inherit; border-radius:3px; }
 ins.mark-ins { text-decoration:underline; text-underline-offset:3px; background:var(--good-field); color:inherit; border-radius:3px; }
 .cmp-toggle { display:none; gap:8px; margin-bottom:10px; }
-.cmp-toggle [aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+.cmp-toggle [aria-pressed=true], .cmp-toggle [aria-pressed=true]:hover:not(:disabled), .cmp-toggle [aria-pressed=true]:active:not(:disabled) { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
 @media (max-width:700px) {
   .panes { grid-template-columns:1fr; }
   .panes.show-a #paneB, .panes.show-b #paneA { display:none; }

@@ -216,3 +216,19 @@ def test_scrollbars_are_thin_and_use_tokens_everywhere():
     assert "::-webkit-scrollbar-thumb" in SHARED
     fallback = SHARED[SHARED.index("::-webkit-scrollbar-thumb"):][:300]
     assert "var(--" in fallback and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", fallback)
+
+
+def test_selected_toggle_keeps_its_fill_when_hovered_or_pressed():
+    """The ghost hover background used to sit under the selected toggle's dark text (dark on dark)."""
+    for css, cls in (("analyse/analyse.css", ".view-toggle"), ("analyse/compare.css", ".cmp-toggle")):
+        text = (WEB / css).read_text()
+        for state in (":hover:not(:disabled)", ":active:not(:disabled)"):
+            assert f"{cls} [aria-pressed=true]{state}" in text, (css, state)
+
+
+def test_every_page_links_the_svg_favicon_with_the_logo_bars():
+    svg = (WEB / "shared" / "favicon.svg").read_text()
+    assert svg.count("<line") == 4 and "stroke-linecap" in svg      # the four bars of the top-bar mark
+    for page in ("analyse", "library", "record", "prompts"):
+        html = (WEB / page / "index.html").read_text()
+        assert '<link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">' in html, page
