@@ -9,58 +9,6 @@ let ws, ctx, stream, node;
 let recording = false, stopping = false, ready = false, recId = null, paused = false;
 let queue = [];                 // blocks (ArrayBuffer) and pause/continue sentinels not yet sent, in order
 let blocks = 0, clips = 0, quiet = 0, level = MIN_DB, lastBlockAt = 0, reconnectTimer = null;
-let scripts = [], activeTab = 0;
-
-// ---- scripts / tabs -------------------------------------------------------------------------------
-function renderScript(body) {
-  const panel = document.createElement("div");
-  panel.className = "script";
-  const colour = new Map();
-  for (const line of body.split("\n")) {
-    if (!line.trim()) continue;
-    const p = document.createElement("p");
-    const m = line.match(/^\*\*(.+?):\*\*\s*(.*)$/);
-    if (m) {
-      if (!colour.has(m[1])) colour.set(m[1], colour.size % 3 + 1);
-      const b = document.createElement("b");
-      b.className = "s" + colour.get(m[1]);
-      b.textContent = m[1] + ":";
-      p.append(b, " " + m[2]);
-    } else {
-      p.textContent = line;
-    }
-    panel.appendChild(p);
-  }
-  return panel;
-}
-
-function selectTab(i, focus) {
-  activeTab = i;
-  document.querySelectorAll(".tab").forEach((t, j) => {
-    t.classList.toggle("active", j === i);
-    t.setAttribute("aria-selected", j === i);
-    t.tabIndex = j === i ? 0 : -1;
-    if (focus && j === i) t.focus();
-  });
-  document.querySelectorAll("#panels .script").forEach((p, j) => p.hidden = j !== i);
-}
-
-async function loadScripts() {
-  try { scripts = await (await fetch("/api/scripts")).json(); } catch (e) { scripts = []; }
-  scripts.forEach((s, i) => {
-    const t = document.createElement("button");
-    t.className = "tab"; t.type = "button"; t.setAttribute("role", "tab");
-    t.textContent = s.name;
-    t.onclick = () => selectTab(i);
-    t.onkeydown = e => {
-      if (e.key === "ArrowRight") { e.preventDefault(); selectTab((i + 1) % scripts.length, true); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); selectTab((i + scripts.length - 1) % scripts.length, true); }
-    };
-    $("tabs").appendChild(t);
-    $("panels").appendChild(renderScript(s.body_md));
-  });
-  if (scripts.length) selectTab(0);
-}
 
 // ---- helpers --------------------------------------------------------------------------------------
 const pos = db => Math.max(0, Math.min(100, (db - MIN_DB) / -MIN_DB * 100));
@@ -145,8 +93,7 @@ function connect(first) {
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     if (first) {
-      const sel = scripts[activeTab];
-      const msg = { type: "start", title: $("title").value.trim() || defaultTitle(), script_id: sel ? sel.id : null, sample_rate: RATE };
+      const msg = { type: "start", title: $("title").value.trim() || defaultTitle(), script_id: null, sample_rate: RATE };
       if ($("liveToggle").checked) { msg.live = true; msg.silence_db = threshold(); }
       ws.send(JSON.stringify(msg));
     } else {
@@ -246,7 +193,7 @@ $("mic").onclick = () => {
 $("liveToggle").onchange = () => window.RecordLive.show($("liveToggle").checked);
 $("again").onclick = () => {
   $("saved").hidden = true; $("timer").textContent = "00:00"; $("title").value = ""; $("title").disabled = false;
-  $("clips").textContent = "0 clips"; $("clips").classList.remove("hit"); $("status").textContent = "Press Start and read a script below.";
+  $("clips").textContent = "0 clips"; $("clips").classList.remove("hit"); $("status").textContent = "Press Start when you are ready.";
 };
 
 // Sleep / hidden-tab gaps are logged server-side (not recoverable audio).
@@ -256,4 +203,3 @@ document.addEventListener("visibilitychange", () => {
   if (ms != null) ws.send(JSON.stringify({ type: "gap", ms }));
 });
 
-loadScripts();

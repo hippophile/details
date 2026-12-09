@@ -165,7 +165,7 @@ NAV = (WEB / "shared" / "nav.js").read_text()
 
 def test_wordmark_det_ai_ls_spans():
     assert '<span>det<span class="ai">AI</span>ls</span>' in NAV
-    assert "on-device" in NAV and 'class="mark"' in NAV
+    assert "on-device" not in NAV and 'class="badge"' not in NAV and 'class="mark"' in NAV
 
 
 def test_ai_is_signal_colour_flat_and_det_is_text_colour():

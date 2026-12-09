@@ -20,7 +20,7 @@
     '<rect x="1" y="1" width="24" height="24" rx="8"/>' +
     '<g stroke-width="2.4" stroke-linecap="round"><line x1="7" y1="11" x2="7" y2="15"/>' +
     '<line x1="11" y1="8" x2="11" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/><line x1="19" y1="10" x2="19" y2="16"/></g></svg>' +
-    '<span>det<span class="ai">AI</span>ls</span><span class="badge">on-device</span>';
+    '<span>det<span class="ai">AI</span>ls</span>';
   host.parentNode.insertBefore(bar, host);
   bar.appendChild(inner);
   inner.appendChild(brand);
