@@ -205,3 +205,14 @@ def test_speaker_classes_map_to_tokens():
         m = re.search(rf"\.spk-c{n}\s*\{{([^}}]*)\}}", css)
         assert m, f".spk-c{n} missing"
         assert f"var(--spk-{n})" in m.group(1)
+
+
+def test_scrollbars_are_thin_and_use_tokens_everywhere():
+    """One rule on :root (scrollbar-color is inherited, so the page and every scroll box get it), tokens only."""
+    m = re.search(r"scrollbar-color\s*:\s*([^;]+);", SHARED)
+    assert m and "var(--" in m.group(1) and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", m.group(1)), m
+    assert re.search(r"scrollbar-width\s*:\s*thin", SHARED)
+    # browsers without the standard properties get the same look through the WebKit pseudo-elements
+    assert "::-webkit-scrollbar-thumb" in SHARED
+    fallback = SHARED[SHARED.index("::-webkit-scrollbar-thumb"):][:300]
+    assert "var(--" in fallback and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", fallback)

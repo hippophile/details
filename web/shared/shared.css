@@ -57,6 +57,14 @@ body {
   -webkit-font-smoothing:antialiased;
 }
 ::selection { background:var(--accent); color:var(--accent-ink); }
+/* scrollbars: thin, flat, token colours. scrollbar-color is inherited, so the page and every scroll box get it */
+:root { scrollbar-width:thin; scrollbar-color:var(--muted) transparent; }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--muted); border-radius:var(--radius-chip); border:2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background:var(--accent); }
+}
 main { max-width:var(--page-w); margin:0 auto; padding:var(--sp-5) 18px 64px; }
 h1 { font-size:var(--fs-28); line-height:1.15; letter-spacing:-.02em; margin:var(--sp-2) 0 var(--sp-5); font-weight:700; }
 h2 { font-size:var(--fs-14); color:var(--muted); margin:0 0 var(--sp-3); font-weight:600; }
